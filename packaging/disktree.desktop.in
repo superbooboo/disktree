@@ -3,12 +3,15 @@ Type=Application
 Version=1.0
 Name=disktree
 GenericName=Disk space treemap
+GenericName[zh_CN]=磁盘占用分析器
 Comment=Find what is using a volume, mark what should go, remove it
+Comment[zh_CN]=查看磁盘占用并标记要清理的文件
 Exec=@BINDIR@/disktree %f
 Icon=disktree
 Terminal=false
 Categories=System;Filesystem;
 Keywords=disk;space;usage;du;treemap;cleanup;
+Keywords[zh_CN]=磁盘;空间;占用;矩形树图;清理;du;
 StartupNotify=true
 StartupWMClass=disktree
 # Registered for directories, so a file manager can offer "Open with disktree".
@@ -19,4 +22,5 @@ X-AppVersion=@VERSION@
 
 [Desktop Action disk]
 Name=Scan the whole disk
+Name[zh_CN]=扫描整个磁盘
 Exec=@BINDIR@/disktree --disk

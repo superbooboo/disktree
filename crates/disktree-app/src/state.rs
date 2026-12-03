@@ -4,6 +4,8 @@
 //! decisions — what is selected, what a mark means, what a key does, when to
 //! re-scan — live here so they can be reasoned about in one place.
 
+use disktree_core::locale::tr;
+use disktree_core::tr_format;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -1811,7 +1813,7 @@ impl Disktree {
                         0,
                         disktree_core::space::Volume {
                             point: home,
-                            device: Some("Home directory".into()),
+                            device: Some(tr("Home directory", "主目录").into()),
                             space: None,
                         },
                     );
@@ -1847,7 +1849,10 @@ impl Disktree {
             let value = self.volumes_source.clone().unwrap_or_default();
             let host = cx.new(|cx| {
                 InputState::new(window, cx)
-                    .placeholder("SSH alias or user@host")
+                    .placeholder(tr(
+                        "SSH alias or user@host",
+                        "SSH 别名或 user@host",
+                    ))
                     .default_value(value)
             });
             cx.subscribe(&host, |this, _, event, cx| {
@@ -1861,7 +1866,8 @@ impl Disktree {
         }
         if self.picker_path.is_none() {
             let path = cx.new(|cx| {
-                InputState::new(window, cx).placeholder("/path/to/folder")
+                InputState::new(window, cx)
+                    .placeholder(tr("/path/to/folder", "输入绝对路径"))
             });
             cx.subscribe(&path, |this, _, event, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
@@ -2043,8 +2049,13 @@ impl Disktree {
             return;
         }
         if !self.picker_source_matches(cx) {
-            self.picker_error =
-                Some("Connect to the SSH host before scanning.".into());
+            self.picker_error = Some(
+                tr(
+                    "Connect to the SSH host before scanning.",
+                    "请先连接 SSH 主机，再开始扫描。",
+                )
+                .into(),
+            );
             cx.notify();
             return;
         }
@@ -2054,8 +2065,13 @@ impl Disktree {
             path.is_absolute()
         };
         if !absolute {
-            self.picker_error =
-                Some("Enter an absolute directory path.".into());
+            self.picker_error = Some(
+                tr(
+                    "Enter an absolute directory path.",
+                    "请输入目录的绝对路径。",
+                )
+                .into(),
+            );
             cx.notify();
             return;
         }
@@ -2063,8 +2079,13 @@ impl Disktree {
             match dunce::canonicalize(&path) {
                 Ok(root) if root.is_dir() => path = root,
                 _ => {
-                    self.picker_error =
-                        Some("Cannot open that local directory.".into());
+                    self.picker_error = Some(
+                        tr(
+                            "Cannot open that local directory.",
+                            "无法打开该本地目录。",
+                        )
+                        .into(),
+                    );
                     cx.notify();
                     return;
                 }
@@ -2373,7 +2394,10 @@ impl Disktree {
                 );
                 self.arena = Some(arena);
                 self.freshness = Some(freshness);
-                self.device = Some(format!("{host} · read-only · cached"));
+                self.device = Some(tr_format!(
+                    "{host} · read-only · cached",
+                    "{host} · 只读 · 来自缓存"
+                ));
                 self.install_tree(node, None, cx);
                 if is_fresh && !policy.force_refresh {
                     self.progress.finished = true;
@@ -2407,7 +2431,10 @@ impl Disktree {
                 Err(error) => {
                     if self.tree.is_some() {
                         self.notice = Some((
-                            format!("Refresh failed: {error}"),
+                            tr_format!(
+                                "Refresh failed: {error}",
+                                "刷新失败：{error}"
+                            ),
                             Status::Warning,
                         ));
                     } else {
@@ -2467,7 +2494,11 @@ impl Disktree {
         if self.remote_identity != identity && !self.marks.is_empty() {
             self.marks.clear();
             self.notice = Some((
-                "Remote identity changed; previous marks were cleared.".into(),
+                tr(
+                    "Remote identity changed; previous marks were cleared.",
+                    "远程主机标识已更改，先前的标记已清除。",
+                )
+                .into(),
                 Status::Warning,
             ));
         }
@@ -2521,7 +2552,10 @@ impl Disktree {
                         .as_deref()
                         .map_or_else(String::new, |v| format!(" · v{v}"));
                     self.device = self.remote.as_ref().map(|host| {
-                        format!("{host}{ver} · read-only · live updating")
+                        tr_format!(
+                            "{host}{ver} · read-only · live updating",
+                            "{host}{ver} · 只读 · 实时更新"
+                        )
                     });
                     self.arena =
                         Some(Arc::new(disktree_core::scan::node_to_arena_at(
@@ -2588,7 +2622,10 @@ impl Disktree {
                             .as_deref()
                             .map_or_else(String::new, |v| format!(" · v{v}"));
                         self.device = self.remote.as_ref().map(|host| {
-                            format!("{host}{ver} · read-only · space at scan")
+                            tr_format!(
+                                "{host}{ver} · read-only · space at scan",
+                                "{host}{ver} · 只读 · 可用空间为扫描时的值"
+                            )
                         });
                         let node = snapshot.tree;
                         let scanned_at = std::time::SystemTime::now()
@@ -2639,7 +2676,10 @@ impl Disktree {
                         );
                         if self.tree.is_some() {
                             self.notice = Some((
-                                format!("Refresh failed: {error}"),
+                                tr_format!(
+                                    "Refresh failed: {error}",
+                                    "刷新失败：{error}"
+                                ),
                                 Status::Warning,
                             ));
                         } else {
@@ -3780,7 +3820,7 @@ impl Disktree {
         };
         if crumbs.is_empty() {
             self.notice = Some((
-                "the scanned root cannot be removed; open a directory first"
+                tr("the scanned root cannot be removed; open a directory first", "无法清理扫描根目录。请先打开其中一个目录。")
                     .into(),
                 Status::Warning,
             ));
@@ -3809,8 +3849,9 @@ impl Disktree {
             && let Some(ancestor) = self.marked_ancestor(&target.path)
         {
             self.notice = Some((
-                format!(
+                tr_format!(
                     "{} goes with the marked {}; unmark that to keep it",
+                    "{} 会随已标记的 {} 一起清理。若要保留，请取消标记上级目录。",
                     self.display_path(&target.path),
                     self.display_path(&ancestor)
                 ),
@@ -3835,11 +3876,12 @@ impl Disktree {
             }
             if !inside.is_empty() {
                 self.notice = Some((
-                    format!(
+                    tr_format!(
                         "{} now covers {} mark{} inside it",
+                        "{} 现在包含其下的 {} 个标记项{}",
                         self.display_path(&path),
                         inside.len(),
-                        if inside.len() == 1 { "" } else { "s" }
+                        if inside.len() == 1 { "" } else { tr("s", "") }
                     ),
                     Status::Neutral,
                 ));
@@ -4201,7 +4243,7 @@ impl Disktree {
             .into_iter()
             .map(|slot| Label {
                 text: slot.node.map_or_else(
-                    || format!("+{} more", slot.others),
+                    || tr_format!("+{} more", "另有 {} 项", slot.others),
                     |node| node.name.to_string(),
                 ),
                 rect: slot.rect,
@@ -4549,7 +4591,10 @@ impl Disktree {
         }
         let plan = self.plan();
         if plan.is_empty() {
-            self.notice = Some(("nothing is marked".into(), Status::Warning));
+            self.notice = Some((
+                tr("nothing is marked", "暂无标记项").into(),
+                Status::Warning,
+            ));
             cx.notify();
             return;
         }
@@ -4557,7 +4602,11 @@ impl Disktree {
         // would stop a permanent delete halfway.
         if self.restarting {
             self.notice = Some((
-                "not while restarting as administrator".into(),
+                tr(
+                    "not while restarting as administrator",
+                    "正在以管理员身份重启，暂时无法清理",
+                )
+                .into(),
                 Status::Warning,
             ));
             cx.notify();
@@ -4734,7 +4783,10 @@ impl Disktree {
             }
             find_machine::Effect::WarnNoMatches(needle) => {
                 self.notice = Some((
-                    format!("nothing here matches {needle}"),
+                    tr_format!(
+                        "nothing here matches {needle}",
+                        "没有与 {needle} 匹配的项目"
+                    ),
                     Status::Warning,
                 ));
             }
@@ -4791,7 +4843,7 @@ impl Disktree {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Scan".into()),
+            prompt: Some(tr("Scan", "扫描").into()),
         });
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
@@ -4832,7 +4884,10 @@ impl Disktree {
     fn save_export(&mut self, script: bool, cx: &mut Context<'_, Self>) {
         let plan = self.plan();
         if plan.is_empty() {
-            self.notice = Some(("nothing to save".into(), Status::Warning));
+            self.notice = Some((
+                tr("nothing to save", "没有可保存的内容").into(),
+                Status::Warning,
+            ));
             cx.notify();
             return;
         }
@@ -4856,15 +4911,24 @@ impl Disktree {
             };
             let notice = match std::fs::write(&path, list) {
                 Ok(()) => (
-                    format!(
+                    tr_format!(
                         "saved {count} {} to {}",
-                        if count == 1 { "path" } else { "paths" },
+                        "已将 {count} {0}保存到 {1}",
+                        if count == 1 {
+                            tr("path", "条路径")
+                        } else {
+                            tr("paths", "条路径")
+                        },
                         path.display()
                     ),
                     Status::Success,
                 ),
                 Err(error) => (
-                    format!("could not save {}: {error}", path.display()),
+                    tr_format!(
+                        "could not save {}: {error}",
+                        "无法保存 {}：{error}",
+                        path.display()
+                    ),
                     Status::Error,
                 ),
             };
@@ -4893,12 +4957,15 @@ impl Disktree {
     pub fn copy_delete_script(&mut self, cx: &mut Context<'_, Self>) {
         let plan = self.plan();
         if plan.is_empty() {
-            self.notice = Some(("nothing to copy".into(), Status::Warning));
+            self.notice = Some((
+                tr("nothing to copy", "没有可复制的内容").into(),
+                Status::Warning,
+            ));
         } else {
             let script = self.delete_script(&plan.targets);
             cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(script));
             self.notice = Some((
-                "copied delete script; previews by default, checks host before deletion".into(),
+                tr("copied delete script; previews by default, checks host before deletion", "已复制删除脚本。脚本默认预览，删除前会核对主机。").into(),
                 Status::Success,
             ));
         }
@@ -4910,7 +4977,10 @@ impl Disktree {
     pub fn copy_agent_prompt(&mut self, cx: &mut Context<'_, Self>) {
         let plan = self.plan();
         if plan.is_empty() {
-            self.notice = Some(("nothing to copy".into(), Status::Warning));
+            self.notice = Some((
+                tr("nothing to copy", "没有可复制的内容").into(),
+                Status::Warning,
+            ));
             cx.notify();
             return;
         }
@@ -4940,20 +5010,26 @@ impl Disktree {
             )
         };
         if let Some(host) = &self.remote {
-            prompt = format!(
+            prompt = tr_format!(
                 "The scan is from remote SSH host {host} ({}), NOT this \
                  computer. All paths below belong to that server. Connect \
                  via SSH; verify the host and paths before acting. \
                  Free space is a snapshot, not live.\n\n{prompt}",
+                "扫描来自远程 SSH 主机 {host}（{}）。下列路径均位于该服务器上。操作前请通过 SSH 连接并核对主机及路径。可用空间为扫描时的快照。\n\n{prompt}",
                 self.remote_platform
             );
         }
         cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(prompt));
         let count = plan.targets.len();
         self.notice = Some((
-            format!(
+            tr_format!(
                 "copied a prompt for your agent: {count} {}, {}",
-                if count == 1 { "path" } else { "paths" },
+                "已复制供 AI 助手使用的提示词：{count} {0}，共 {1}",
+                if count == 1 {
+                    tr("path", "条路径")
+                } else {
+                    tr("paths", "条路径")
+                },
                 disktree_core::size::human_bytes(plan.bytes())
             ),
             Status::Success,
@@ -4974,7 +5050,11 @@ impl Disktree {
         // GPUI's reveal cannot report failure, so check what it can't.
         if std::fs::symlink_metadata(&path).is_err() {
             self.notice = Some((
-                format!("{} is no longer on disk", self.display_path(&path)),
+                tr_format!(
+                    "{} is no longer on disk",
+                    "磁盘上已找不到 {}",
+                    self.display_path(&path)
+                ),
                 Status::Warning,
             ));
             cx.notify();
@@ -5081,7 +5161,11 @@ impl Disktree {
                 {
                     run.cancel();
                     self.notice = Some((
-                        "stopping after the current item".into(),
+                        tr(
+                            "stopping after the current item",
+                            "完成当前项后停止",
+                        )
+                        .into(),
                         Status::Warning,
                     ));
                     cx.notify();
@@ -5161,7 +5245,7 @@ impl Disktree {
             "c" if !control => {
                 if self.marks.is_empty() {
                     self.notice = Some((
-                        "mark something first: space marks the selected tile"
+                        tr("mark something first: space marks the selected tile", "请先按空格标记一个方块")
                             .into(),
                         Status::Warning,
                     ));
@@ -5419,31 +5503,53 @@ impl Disktree {
         let has_tree = self.tree.is_some();
         match active {
             ActiveScan::Remote { intent, .. } => {
-                let host = self.remote.as_deref().unwrap_or("remote");
+                let host = self
+                    .remote
+                    .as_deref()
+                    .unwrap_or_else(|| tr("remote", "远程主机"));
                 let stage = self.remote_progress.stage;
                 let (heading, why) = match intent {
                     ScanIntent::Refresh { forced: true, .. } => (
-                        format!("Rescanning {host}"),
-                        "Rescanning on request — keep browsing".into(),
+                        tr_format!("Rescanning {host}", "正在重新扫描 {host}"),
+                        tr(
+                            "Rescanning on request — keep browsing",
+                            "正在按请求重新扫描，可以继续浏览",
+                        )
+                        .into(),
                     ),
                     ScanIntent::Refresh { forced: false, .. } => (
-                        format!("Refreshing {host}"),
-                        "Updating stale cache — keep browsing".into(),
+                        tr_format!("Refreshing {host}", "正在刷新 {host}"),
+                        tr(
+                            "Updating stale cache — keep browsing",
+                            "正在更新过期缓存，可以继续浏览",
+                        )
+                        .into(),
                     ),
                     ScanIntent::Widening { .. } => (
-                        format!("Expanding {host}"),
-                        "Reading parent folder — keep browsing".into(),
+                        tr_format!(
+                            "Expanding {host}",
+                            "正在扩大 {host} 的扫描范围"
+                        ),
+                        tr(
+                            "Reading parent folder — keep browsing",
+                            "正在读取父目录，可以继续浏览",
+                        )
+                        .into(),
                     ),
                     ScanIntent::Initial if has_tree => (
-                        format!("Updating {host}"),
-                        "Filling remaining folders — keep browsing".into(),
+                        tr_format!("Updating {host}", "正在更新 {host}"),
+                        tr(
+                            "Filling remaining folders — keep browsing",
+                            "正在补扫剩余文件夹，可以继续浏览",
+                        )
+                        .into(),
                     ),
                     ScanIntent::Initial => (
-                        format!("Scanning {host}"),
+                        tr_format!("Scanning {host}", "正在扫描 {host}"),
                         if stage
                             == disktree_core::remote_progress::Stage::Indexing
                         {
-                            "Building initial index — preview is provisional"
+                            tr("Building initial index — preview is provisional", "正在首次建立索引，当前为临时预览")
                                 .into()
                         } else {
                             stage.label().to_owned()
@@ -5454,24 +5560,44 @@ impl Disktree {
             }
             ActiveScan::Local { intent, .. } => Some(match intent {
                 ScanIntent::Refresh { forced: true, .. } => (
-                    "Rescanning".into(),
-                    "Rescanning on request — keep browsing".into(),
+                    tr("Rescanning", "正在重新扫描").into(),
+                    tr(
+                        "Rescanning on request — keep browsing",
+                        "正在按请求重新扫描，可以继续浏览",
+                    )
+                    .into(),
                 ),
                 ScanIntent::Refresh { forced: false, .. } => (
-                    "Refreshing cache".into(),
-                    "Updating folders >15m old — keep browsing".into(),
+                    tr("Refreshing cache", "正在刷新缓存").into(),
+                    tr(
+                        "Updating folders >15m old — keep browsing",
+                        "正在更新超过 15 分钟未扫描的文件夹，可以继续浏览",
+                    )
+                    .into(),
                 ),
                 ScanIntent::Widening { .. } => (
-                    "Expanding scan".into(),
-                    "Reading parent folder — keep browsing".into(),
+                    tr("Expanding scan", "正在扩大扫描范围").into(),
+                    tr(
+                        "Reading parent folder — keep browsing",
+                        "正在读取父目录，可以继续浏览",
+                    )
+                    .into(),
                 ),
                 ScanIntent::Initial if has_tree => (
-                    "Updating".into(),
-                    "Filling remaining folders — keep browsing".into(),
+                    tr("Updating", "正在更新").into(),
+                    tr(
+                        "Filling remaining folders — keep browsing",
+                        "正在补扫剩余文件夹，可以继续浏览",
+                    )
+                    .into(),
                 ),
                 ScanIntent::Initial => (
-                    "Scanning".into(),
-                    "Building initial index — preview is provisional".into(),
+                    tr("Scanning", "正在扫描").into(),
+                    tr(
+                        "Building initial index — preview is provisional",
+                        "正在首次建立索引，当前为临时预览",
+                    )
+                    .into(),
                 ),
             }),
         }
@@ -5707,7 +5833,10 @@ impl Disktree {
                 Err(error) => {
                     this.restarting = false;
                     this.notice = Some((
-                        format!("still not an administrator: {error}"),
+                        tr_format!(
+                            "still not an administrator: {error}",
+                            "仍未取得管理员权限：{error}"
+                        ),
                         Status::Warning,
                     ));
                     cx.notify();
@@ -5820,12 +5949,12 @@ impl Render for Disktree {
         // The titlebar names the directory on screen, however it got there:
         // a key, a click, a rescan or a folder chosen from the menu.
         let title = if self.awaiting_root {
-            "disktree · Choose a source".into()
+            tr("disktree · Choose a source", "disktree · 选择来源").into()
         } else {
             format!(
                 "disktree{} · {}",
                 self.remote.as_ref().map_or_else(String::new, |host| {
-                    format!(" · {host} · read-only")
+                    tr_format!(" · {host} · read-only", " · {host} · 只读")
                 }),
                 self.display_path(&self.current_path())
             )

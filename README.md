@@ -1,5 +1,7 @@
 # disktree
 
+[简体中文](README.zh-CN.md)
+
 ![disktree: a home directory as a treemap, coloured by kind of data, with reclaimable space hatched and the selection, findings and free space in the side panel](assets/screenshot.png)
 
 Find what is filling a disk, mark what should go, and remove it — with the

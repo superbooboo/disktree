@@ -6,9 +6,11 @@
 
 use disktree_core::classify::Category;
 use disktree_core::insights::{Candidate, Finding, STALE_DAYS};
+use disktree_core::locale::tr;
 use disktree_core::path_style::PathStyle;
 use disktree_core::removal::{Plan, RemovalMode, Target};
 use disktree_core::size::human_bytes;
+use disktree_core::tr_format;
 use disktree_core::tree::Metric;
 use gpui_kit::base::CheckboxState;
 use gpui_kit::{
@@ -155,8 +157,11 @@ fn volumes_dialog(
         button_group(
             "source-tabs",
             vec![
-                ChoiceItem::new("source-local", "This computer"),
-                ChoiceItem::new("source-remote", "SSH remote"),
+                ChoiceItem::new("source-local", tr("This computer", "本机")),
+                ChoiceItem::new(
+                    "source-remote",
+                    tr("SSH remote", "SSH 远程主机"),
+                ),
             ],
             Some(usize::from(app.picker_remote_tab)),
             move |index, window, cx| {
@@ -201,14 +206,14 @@ fn volumes_dialog(
                         .gap(space::SM)
                         .p(space::MD)
                         .child(dialog_description(
-                            "Waiting for Tailscale SSH approval in your browser…",
+                            tr("Waiting for Tailscale SSH approval in your browser…", "正在等待你在浏览器中批准 Tailscale SSH 连接…"),
                             cx,
                         ))
                         .child(
                             div().flex().flex_row().child(
                                 button(
                                     "source-auth-link",
-                                    "Open login link",
+                                    tr("Open login link", "打开登录链接"),
                                     ButtonVariant::Outline,
                                     cx,
                                 )
@@ -219,16 +224,19 @@ fn volumes_dialog(
                         ),
                 );
             } else {
-                rows = rows.child(
-                    div()
-                        .p(space::MD)
-                        .child(dialog_description("Listing mounts…", cx)),
-                );
+                rows =
+                    rows.child(div().p(space::MD).child(dialog_description(
+                        tr("Listing mounts…", "正在列出挂载点…"),
+                        cx,
+                    )));
             }
         }
         crate::state::discovery_machine::Phase::Installing { host } => {
             rows = rows.child(div().p(space::MD).child(dialog_description(
-                format!("Installing disktree-cli on {host}…"),
+                tr_format!(
+                    "Installing disktree-cli on {host}…",
+                    "正在 {host} 上安装 disktree-cli…"
+                ),
                 cx,
             )));
         }
@@ -238,7 +246,7 @@ fn volumes_dialog(
                 let host_name = app
                     .volumes_source
                     .clone()
-                    .unwrap_or_else(|| "the server".to_owned());
+                    .unwrap_or_else(|| tr("the server", "服务器").to_owned());
                 let install_host = app.volumes_source.clone();
                 let install_cmd = cmd.clone();
                 let copy_cmd = cmd.clone();
@@ -249,8 +257,8 @@ fn volumes_dialog(
                         .gap(space::SM)
                         .p(space::MD)
                         .child(
-                            div().text_color(theme.foreground).child(format!(
-                                "disktree-cli is not installed on {host_name}."
+                            div().text_color(theme.foreground).child(tr_format!(
+                                "disktree-cli is not installed on {host_name}.", "{host_name} 尚未安装 disktree-cli。"
                             )),
                         )
                         .child(
@@ -271,7 +279,7 @@ fn volumes_dialog(
                                 .items_center()
                                 .gap(space::SM)
                                 .when_some(install_host, |row, host| {
-                                    let label = format!("Install on {host}");
+                                    let label = tr_format!("Install on {host}", "安装到 {host}");
                                     let cmd = install_cmd.clone();
                                     row.child(
                                         button(
@@ -297,7 +305,7 @@ fn volumes_dialog(
                                 .child(
                                     button(
                                         "source-copy-install",
-                                        "Copy command",
+                                        tr("Copy command", "复制命令"),
                                         ButtonVariant::Outline,
                                         cx,
                                     )
@@ -313,7 +321,7 @@ fn volumes_dialog(
                                             );
                                             this.picker_error = None;
                                             this.notice = Some((
-                                                "Copied remote install command"
+                                                tr("Copied remote install command", "已复制远程安装命令")
                                                     .into(),
                                                 gpui_omarchy::Status::Success,
                                             ));
@@ -337,7 +345,10 @@ fn volumes_dialog(
             if app.volumes.is_empty() =>
         {
             rows = rows.child(div().p(space::MD).child(dialog_description(
-                "No mounts listed. Enter a folder path below.",
+                tr(
+                    "No mounts listed. Enter a folder path below.",
+                    "没有可用的挂载点。请在下方输入文件夹路径。",
+                ),
                 cx,
             )));
         }
@@ -346,10 +357,10 @@ fn volumes_dialog(
             let count = app.volumes.len();
             for (index, volume) in app.volumes.iter().enumerate() {
                 let highlighted = index == app.volume_highlight;
-                let is_home =
-                    volume.device.as_deref() == Some("Home directory");
+                let is_home = volume.device.as_deref()
+                    == Some(tr("Home directory", "主目录"));
                 let primary = if is_home {
-                    "Home".to_owned()
+                    tr("Home", "主目录").to_owned()
                 } else {
                     volume.point.display().to_string()
                 };
@@ -439,7 +450,7 @@ fn volumes_dialog(
     let mut popup = dialog_popup(cx)
         .w_full()
         .gap(space::MD)
-        .child(dialog_title("Open location", cx))
+        .child(dialog_title(tr("Open location", "打开位置"), cx))
         .child(source_tabs);
 
     if app.picker_remote_tab {
@@ -460,11 +471,18 @@ fn volumes_dialog(
                         .flex_1(),
                 )
                 .child(
-                    button("source-connect", "Connect", connect_variant, cx)
-                        .debug_selector(|| "source-connect".into())
-                        .on_click(cx.listener(|this, _, _, cx| {
+                    button(
+                        "source-connect",
+                        tr("Connect", "连接"),
+                        connect_variant,
+                        cx,
+                    )
+                    .debug_selector(|| "source-connect".into())
+                    .on_click(cx.listener(
+                        |this, _, _, cx| {
                             this.connect_picker(cx);
-                        })),
+                        },
+                    )),
                 ),
         );
         if !app.saved_ssh_hosts.is_empty() {
@@ -561,7 +579,10 @@ fn volumes_dialog(
                     .flex()
                     .flex_col()
                     .gap(space::XS)
-                    .child(widgets::eyebrow("Recent hosts", cx))
+                    .child(widgets::eyebrow(
+                        tr("Recent hosts", "最近连接的主机"),
+                        cx,
+                    ))
                     .child(pills),
             );
         }
@@ -575,9 +596,9 @@ fn volumes_dialog(
             .justify_between()
             .child(widgets::eyebrow(
                 if app.picker_remote_tab {
-                    "Remote mounts"
+                    tr("Remote mounts", "远程挂载点")
                 } else {
-                    "Locations"
+                    tr("Locations", "位置")
                 },
                 cx,
             ))
@@ -590,7 +611,10 @@ fn volumes_dialog(
                         div()
                             .text_size(text::CAPTION)
                             .text_color(theme.secondary)
-                            .child(format!("{connected_host} · read-only")),
+                            .child(tr_format!(
+                                "{connected_host} · read-only",
+                                "{connected_host} · 只读"
+                            )),
                     )
                 },
             );
@@ -604,51 +628,52 @@ fn volumes_dialog(
         );
     } else {
         popup = popup.child(dialog_description(
-            "Enter an SSH alias or user@host and connect to list its mounts. Remote scans are read-only.",
+            tr("Enter an SSH alias or user@host and connect to list its mounts. Remote scans are read-only.", "输入 SSH 别名或 user@host 并连接，即可查看挂载点。远程扫描为只读。"),
             cx,
         ));
     }
 
     if !app.picker_remote_tab || source_ready {
-        popup =
-            popup.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(space::XS)
-                    .child(widgets::eyebrow("Folder path", cx))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(space::SM)
-                            .child(
-                                gpui_omarchy::input(
-                                    "source-path",
-                                    path,
-                                    window,
+        popup = popup.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(space::XS)
+                .child(widgets::eyebrow(tr("Folder path", "文件夹路径"), cx))
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(space::SM)
+                        .child(
+                            gpui_omarchy::input(
+                                "source-path",
+                                path,
+                                window,
+                                cx,
+                            )
+                            .debug_selector(|| "source-path".into())
+                            .flex_1(),
+                        )
+                        .when(!app.picker_remote_tab, |row| {
+                            row.child(
+                                button(
+                                    "source-browse",
+                                    tr("Browse…", "浏览…"),
+                                    ButtonVariant::Outline,
                                     cx,
                                 )
-                                .debug_selector(|| "source-path".into())
-                                .flex_1(),
-                            )
-                            .when(!app.picker_remote_tab, |row| {
-                                row.child(
-                                    button(
-                                        "source-browse",
-                                        "Browse…",
-                                        ButtonVariant::Outline,
-                                        cx,
-                                    )
-                                    .debug_selector(|| "source-browse".into())
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                .debug_selector(|| "source-browse".into())
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| {
                                         this.browse_local_folder(cx);
-                                    })),
-                                )
-                            }),
-                    ),
-            );
+                                    }),
+                                ),
+                            )
+                        }),
+                ),
+        );
     }
 
     popup = popup
@@ -669,7 +694,7 @@ fn volumes_dialog(
                 .child(
                     dialog_button(
                         "source-cancel",
-                        "Cancel",
+                        tr("Cancel", "取消"),
                         ButtonVariant::Secondary,
                         cx,
                     )
@@ -683,7 +708,7 @@ fn volumes_dialog(
                 .child(
                     dialog_button(
                         "source-scan",
-                        "Scan",
+                        tr("Scan", "扫描"),
                         ButtonVariant::Primary,
                         cx,
                     )
@@ -862,7 +887,7 @@ fn page_header(
         )
         .child(div().flex_1())
         .child(
-            button(id, "Close", ButtonVariant::Secondary, cx)
+            button(id, tr("Close", "关闭"), ButtonVariant::Secondary, cx)
                 .debug_selector(move || id.into())
                 .tab_stop(false)
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -881,14 +906,20 @@ fn delete_dialog(
 ) -> impl IntoElement {
     let plan = app.plan();
     let title = match plan.targets.as_slice() {
-        [only] => format!(
+        [only] => tr_format!(
             "Delete \u{201c}{}\u{201d} permanently?",
+            "要永久删除“{}”吗？",
             short_name(&only.path, app.path_style())
         ),
-        targets => format!("Delete {} items permanently?", targets.len()),
+        targets => tr_format!(
+            "Delete {} items permanently?",
+            "要永久删除 {} 项吗？",
+            targets.len()
+        ),
     };
-    let body = format!(
+    let body = tr_format!(
         "This frees {}. Deleted files can\u{2019}t be recovered; move them to the trash if you might need them again.",
+        "预计释放 {}。永久删除后无法恢复。如需日后恢复，请移到回收站。",
         human_bytes(plan.bytes())
     );
     let confirm = cx.entity().downgrade();
@@ -901,7 +932,7 @@ fn delete_dialog(
         .child(
             dialog_button(
                 "delete-cancel",
-                "Cancel",
+                tr("Cancel", "取消"),
                 ButtonVariant::Secondary,
                 cx,
             )
@@ -913,7 +944,7 @@ fn delete_dialog(
         .child(
             dialog_button(
                 "delete-confirm",
-                "Delete",
+                tr("Delete", "删除"),
                 ButtonVariant::Danger,
                 cx,
             )
@@ -974,18 +1005,18 @@ fn explore(
             .justify_center()
             .gap(space::LG)
             .p(space::XXL)
-            .child(
-                div()
-                    .text_size(text::HEADING)
-                    .child("Choose a source. Then choose a root."),
-            )
-            .child(div().text_color(theme.secondary).child(
+            .child(div().text_size(text::HEADING).child(tr(
+                "Choose a source. Then choose a root.",
+                "请选择要扫描的来源和位置。",
+            )))
+            .child(div().text_color(theme.secondary).child(tr(
                 "Local or SSH · one mount at a time · no background scan",
-            ))
+                "本机或 SSH · 每次扫描一个挂载点 · 不在后台扫描",
+            )))
             .child(
                 button(
                     "choose-source",
-                    "Choose source…",
+                    tr("Choose source…", "选择来源…"),
                     ButtonVariant::Primary,
                     cx,
                 )
@@ -1164,7 +1195,10 @@ fn top_bar(
                     this.open_volumes(cx);
                     this.apply_focus(window, cx);
                 })),
-            "Open folder, disk or SSH remote · v",
+            tr(
+                "Open folder, disk or SSH remote · v",
+                "打开文件夹、磁盘或 SSH 远程主机 · v",
+            ),
         )
     };
     div()
@@ -1243,7 +1277,10 @@ fn trail(app: &Disktree, theme: &Theme, cx: &Context<'_, Disktree>) -> Div {
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.widen_to(path.clone(), cx);
                         })),
-                    "Scan from here · what is below is reused",
+                    tr(
+                        "Scan from here · what is below is reused",
+                        "从此处扫描 · 复用已扫描的内容",
+                    ),
                 )
                 .into_any_element()
             }
@@ -1393,7 +1430,10 @@ fn sibling_menu(
                 .py(space::XS)
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary.opacity(0.8))
-                .child(format!("Siblings in {parent_name}")),
+                .child(tr_format!(
+                    "Siblings in {parent_name}",
+                    "{parent_name} 中的同级项目"
+                )),
         );
     for (row_index, row) in rows.into_iter().enumerate() {
         let current =
@@ -1462,7 +1502,7 @@ fn sibling_menu(
                 .py(space::XS)
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary.opacity(0.7))
-                .child(format!("+{more} smaller")),
+                .child(tr_format!("+{more} smaller", "另有 {more} 个较小项目")),
         );
     }
     panel
@@ -1525,9 +1565,9 @@ fn view_settings(
         button_group(
             "mode",
             vec![
-                ChoiceItem::new("size", "Size"),
-                ChoiceItem::new("files", "Files"),
-                ChoiceItem::new("age", "Age"),
+                ChoiceItem::new("size", tr("Size", "大小")),
+                ChoiceItem::new("files", tr("Files", "文件数")),
+                ChoiceItem::new("age", tr("Age", "修改时间")),
             ],
             Some(app.mode_index()),
             move |index, window, cx| {
@@ -1553,7 +1593,7 @@ fn view_settings(
     let hidden = {
         checkbox(
             "hidden",
-            "Hidden files",
+            tr("Hidden files", "隐藏文件"),
             check(app.options.include_hidden),
             cx,
         )
@@ -1671,11 +1711,14 @@ fn view_settings(
                     .px(space::SM)
                     .text_size(text::BODY)
                     .text_color(theme.foreground)
-                    .child(format!("Depth {depth}")),
+                    .child(tr_format!("Depth {depth}", "深度 {depth}")),
             )
             .child(stepper("depth-less", "\u{2212}", -1, cx))
             .child(stepper("depth-more", "+", 1, cx)),
-        "Levels drawn at once \u{00b7} [ and ]",
+        tr(
+            "Levels drawn at once \u{00b7} [ and ]",
+            "同时显示的目录层数 · [ 和 ]",
+        ),
     );
 
     div()
@@ -1721,9 +1764,15 @@ fn scan_totals(app: &Disktree, theme: &Theme) -> Div {
             .text_size(text::CAPTION)
             .text_color(theme.secondary)
             .child(if app.is_refreshing() {
-                "Refreshing · showing the previous scan"
+                tr(
+                    "Refreshing · showing the previous scan",
+                    "正在刷新 · 显示上次扫描结果",
+                )
             } else {
-                "Live overview · incomplete · top-level contributions"
+                tr(
+                    "Live overview · incomplete · top-level contributions",
+                    "实时预览 · 扫描尚未完成 · 顶层目录占用",
+                )
             });
     }
     let tree = app.tree();
@@ -1740,14 +1789,16 @@ fn scan_totals(app: &Disktree, theme: &Theme) -> Div {
         .text_size(text::CAPTION)
         .text_color(theme.secondary)
         .child(div().text_color(theme.foreground).child(human_bytes(bytes)))
-        .child(format!(
+        .child(tr_format!(
             "· {} files · {} dirs",
+            "· {} 个文件 · {} 个目录",
             widgets::human_count(files),
             widgets::human_count(dirs)
         ))
         .when(errors > 0, |this| {
-            this.child(div().text_color(theme.warning).child(format!(
+            this.child(div().text_color(theme.warning).child(tr_format!(
                 "· {} unreadable",
+                "· {} 项无法读取",
                 widgets::human_count(errors)
             )))
         })
@@ -1756,7 +1807,7 @@ fn scan_totals(app: &Disktree, theme: &Theme) -> Div {
                 app.freshness,
                 Some(disktree_scanner::Freshness::Fresh { .. })
             ),
-            |this| this.child("· cached"),
+            |this| this.child(tr("· cached", "· 来自缓存")),
         )
 }
 
@@ -1786,10 +1837,12 @@ fn legend(app: &Disktree, theme: &Theme, cx: &App) -> Div {
         .min_w_0()
         .overflow_hidden();
     if app.color_mode == ColorMode::Age {
-        for (bucket, (_, label)) in palette::AGE_BUCKETS.iter().enumerate() {
+        for (bucket, (_, english, chinese)) in
+            palette::AGE_BUCKETS.iter().enumerate()
+        {
             lane = lane.child(item(
                 widgets::swatch(palette::age_accent(theme, bucket)),
-                label,
+                tr(english, chinese),
             ));
         }
     } else {
@@ -1824,9 +1877,16 @@ fn legend(app: &Disktree, theme: &Theme, cx: &App) -> Div {
         .gap(space::MD)
         .min_w_0()
         .overflow_hidden()
-        .child(item(widgets::hatch_swatch(hatch, ground), "Reclaimable"))
-        .when(show_stale, |row| row.child(item(stale_swatch, "Stale")))
-        .when(show_queued, |row| row.child(item(queued_swatch, "Queued")))
+        .child(item(
+            widgets::hatch_swatch(hatch, ground),
+            tr("Reclaimable", "可回收"),
+        ))
+        .when(show_stale, |row| {
+            row.child(item(stale_swatch, tr("Stale", "待更新")))
+        })
+        .when(show_queued, |row| {
+            row.child(item(queued_swatch, tr("Queued", "排队中")))
+        })
         .child(lane)
 }
 
@@ -1922,7 +1982,7 @@ fn selection_section(
     let open_crumbs = target.clone();
     let open_btn = with_tooltip(
         button("open", "", ButtonVariant::Outline, cx)
-            .accessibility_label("Open directory")
+            .accessibility_label(tr("Open directory", "打开目录"))
             .debug_selector(|| "selection-open".into())
             .tab_stop(false)
             .px(space::XS)
@@ -1941,7 +2001,7 @@ fn selection_section(
                 this.go_to(open_crumbs.clone(), cx);
                 window.focus(&this.focus, cx);
             })),
-        "Open directory · Enter",
+        tr("Open directory · Enter", "打开目录 · Enter"),
     );
 
     let ancestor = path.as_deref().and_then(|path| app.marked_ancestor(path));
@@ -1949,10 +2009,14 @@ fn selection_section(
     let unmark_mode = marked || covered_by.is_some();
     let mark_tip = match &ancestor {
         Some(ancestor) if !marked => {
-            format!("Unmark {} · Space", short_name(ancestor, app.path_style()))
+            tr_format!(
+                "Unmark {} · Space",
+                "取消标记 {} · 空格",
+                short_name(ancestor, app.path_style())
+            )
         }
-        _ if marked => "Unmark · Space".to_owned(),
-        _ => "Mark for removal · Space".to_owned(),
+        _ if marked => tr("Unmark · Space", "取消标记 · 空格").to_owned(),
+        _ => tr("Mark for removal · Space", "标记待清理 · 空格").to_owned(),
     };
     let mark_glyph = if unmark_mode {
         gpui_omarchy::IconName::Close
@@ -2004,7 +2068,7 @@ fn selection_section(
 
     let refresh_btn = with_tooltip(
         button("refresh-scan", "", ButtonVariant::Outline, cx)
-            .accessibility_label("Refresh scan")
+            .accessibility_label(tr("Refresh scan", "重新扫描"))
             .debug_selector(|| "refresh-scan".into())
             .tab_stop(false)
             .px(space::XS)
@@ -2019,7 +2083,7 @@ fn selection_section(
                 this.refresh_scan(cx);
                 window.focus(&this.focus, cx);
             })),
-        "Refresh scan · r",
+        tr("Refresh scan · r", "重新扫描 · r"),
     );
 
     let header = div()
@@ -2028,7 +2092,7 @@ fn selection_section(
         .items_center()
         .justify_between()
         .gap(space::SM)
-        .child(widgets::eyebrow("Selection", cx))
+        .child(widgets::eyebrow(tr("Selection", "当前选中"), cx))
         .child(
             div()
                 .flex()
@@ -2051,11 +2115,10 @@ fn selection_section(
         .child(header);
 
     let Some(node) = node else {
-        return section.child(
-            div()
-                .text_color(theme.secondary)
-                .child("Point at a tile or select one with the arrows"),
-        );
+        return section.child(div().text_color(theme.secondary).child(tr(
+            "Point at a tile or select one with the arrows",
+            "将鼠标指向一个方块，或按方向键选择",
+        )));
     };
     let root_value = app.tree().map_or(0, |tree| tree.bytes);
 
@@ -2106,31 +2169,50 @@ fn selection_section(
     match app.tile_freshness(&target) {
         treemap_view::TileFreshness::Fresh => {}
         treemap_view::TileFreshness::Stale => {
-            chips.push(widgets::chip("Stale", theme.secondary, cx));
+            chips.push(widgets::chip(
+                tr("Stale", "待更新"),
+                theme.secondary,
+                cx,
+            ));
         }
         treemap_view::TileFreshness::Scheduled => {
-            chips.push(widgets::chip("Queued", theme.secondary, cx));
+            chips.push(widgets::chip(
+                tr("Queued", "排队中"),
+                theme.secondary,
+                cx,
+            ));
         }
         treemap_view::TileFreshness::Updating => {
-            chips.push(widgets::chip("Refreshing…", theme.foreground, cx));
+            chips.push(widgets::chip(
+                tr("Refreshing…", "正在刷新…"),
+                theme.foreground,
+                cx,
+            ));
         }
     }
     if marked {
-        chips.push(widgets::chip("Marked", theme.danger, cx));
+        chips.push(widgets::chip(tr("Marked", "已标记"), theme.danger, cx));
     } else if let Some(ancestor) = &covered_by {
         chips.push(widgets::chip(
-            format!("Goes with {ancestor}"),
+            tr_format!("Goes with {ancestor}", "随 {ancestor} 一起清理"),
             theme.danger,
             cx,
         ));
     }
     if node.read_error {
-        chips.push(widgets::chip("Partly unreadable", theme.warning, cx));
+        chips.push(widgets::chip(
+            tr("Partly unreadable", "部分内容无法读取"),
+            theme.warning,
+            cx,
+        ));
     }
 
     let (number, unit) = match app.options.metric {
         Metric::Bytes => widgets::split_size(&human_bytes(node.bytes)),
-        Metric::Files => (widgets::human_count(node.files), "files".into()),
+        Metric::Files => (
+            widgets::human_count(node.files),
+            tr("files", "个文件").into(),
+        ),
     };
     let share = node.bytes as f32 / root_value.max(1) as f32;
     let measure = div()
@@ -2172,8 +2254,8 @@ fn selection_section(
     {
         let value = match app.git.get(path) {
             Some(Some(state)) => state.summary(),
-            Some(None) => "not readable".to_string(),
-            None => "asking\u{2026}".to_string(),
+            Some(None) => tr("not readable", "无法读取").to_string(),
+            None => tr("asking\u{2026}", "正在读取…").to_string(),
         };
         let clean =
             matches!(app.git.get(path), Some(Some(state)) if state.is_clean());
@@ -2190,7 +2272,7 @@ fn selection_section(
                 format!("{} \u{00b7} {}", node.category.label(), reason.label())
             },
         );
-        widgets::figure("Kind", kind, theme.bright, cx)
+        widgets::figure(tr("Kind", "类型"), kind, theme.bright, cx)
     };
     let grid = div()
         .flex()
@@ -2202,13 +2284,13 @@ fn selection_section(
                 .flex_row()
                 .gap(space::SM)
                 .child(div().flex_1().min_w_0().child(widgets::figure(
-                    "Of scan",
+                    tr("Of scan", "占扫描总量"),
                     widgets::percent(node.bytes, root_value),
                     theme.bright,
                     cx,
                 )))
                 .child(div().flex_1().min_w_0().child(widgets::figure(
-                    "Files",
+                    tr("Files", "文件数"),
                     widgets::human_count(node.files),
                     theme.bright,
                     cx,
@@ -2220,7 +2302,7 @@ fn selection_section(
                 .flex_row()
                 .gap(space::SM)
                 .child(div().flex_1().min_w_0().child(widgets::figure(
-                    "Last write",
+                    tr("Last write", "最后修改"),
                     widgets::ago(crate::state::now_seconds(), node.modified),
                     theme.bright,
                     cx,
@@ -2247,7 +2329,7 @@ fn worth_section(
             .items_center()
             .justify_between()
             .pb(space::XS)
-            .child(widgets::eyebrow("Worth a look", cx))
+            .child(widgets::eyebrow(tr("Worth a look", "清理建议"), cx))
             .when(total > 0, |this| {
                 this.child(
                     div()
@@ -2263,9 +2345,12 @@ fn worth_section(
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
                 .child(if app.tree().is_some() {
-                    "Nothing obviously disposable"
+                    tr(
+                        "Nothing obviously disposable",
+                        "暂未发现明显可清理的项目",
+                    )
                 } else {
-                    "Waiting for the scan"
+                    tr("Waiting for the scan", "等待扫描结果")
                 }),
         );
     }
@@ -2357,16 +2442,21 @@ fn insight_text(app: &Disktree, candidate: &Candidate) -> (String, String) {
         Finding::Reclaimable(reason) => (tail, reason.label().to_string()),
         Finding::Worktrees { count, oldest_days } => (
             tail,
-            format!(
+            tr_format!(
                 "{count} worktree{} \u{00b7} oldest {oldest_days} d",
-                if *count == 1 { "" } else { "s" }
+                "{count} 个工作树{} · 最早修改于 {oldest_days} 天前",
+                if *count == 1 { "" } else { tr("s", "") }
             ),
         ),
         Finding::StaleExperiments { count } => (
-            format!("{tail} > {STALE_DAYS} days"),
-            format!(
+            tr_format!(
+                "{tail} > {STALE_DAYS} days",
+                "{tail} 超过 {STALE_DAYS} 天未修改"
+            ),
+            tr_format!(
                 "{count} experiment{} untouched",
-                if *count == 1 { "" } else { "s" }
+                "{count} 个实验目录{}未修改",
+                if *count == 1 { "" } else { tr("s", "") }
             ),
         ),
     }
@@ -2387,9 +2477,9 @@ fn marked_section(
         .justify_between()
         .child(widgets::eyebrow(
             if count == 0 {
-                "Marked".to_string()
+                tr("Marked", "已标记").to_string()
             } else {
-                format!("Marked · {count}")
+                tr_format!("Marked · {count}", "已标记 · {count} 项")
             },
             cx,
         ))
@@ -2407,7 +2497,10 @@ fn marked_section(
             div()
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child("Space marks the tile you point at"),
+                .child(tr(
+                    "Space marks the tile you point at",
+                    "按空格标记鼠标指向的方块",
+                )),
         );
     }
     for (index, item) in app.marks.items().iter().take(MARKED_ROWS).enumerate()
@@ -2467,8 +2560,9 @@ fn marked_section(
             div()
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child(format!(
+                .child(tr_format!(
                     "+{} more on the review screen",
+                    "另有 {} 项，可在复核页面查看",
                     count - MARKED_ROWS
                 )),
         );
@@ -2478,8 +2572,9 @@ fn marked_section(
             div()
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child(format!(
+                .child(tr_format!(
                     "{} nested \u{00b7} {} kept back",
+                    "{} 项包含在上级目录中 · 保留 {} 项",
                     plan.covered.len(),
                     plan.blocked.len()
                 )),
@@ -2527,7 +2622,11 @@ fn privacy_line(
     }
     let color = theme.warning;
     let errors = app.progress.errors;
-    let noun = if errors == 1 { "item" } else { "items" };
+    let noun = if errors == 1 {
+        tr("item", "项")
+    } else {
+        tr("items", "项")
+    };
     Some(
         div()
             .flex()
@@ -2538,16 +2637,16 @@ fn privacy_line(
             .border_1()
             .border_color(color.opacity(0.5))
             .text_size(text::CAPTION)
-            .child(div().text_color(color).child(format!(
+            .child(div().text_color(color).child(tr_format!(
                 "macOS kept {} {noun} unreadable. Give disktree Full Disk \
                  Access, or your terminal if you started it there, then \
-                 reopen it.",
+                 reopen it.", "macOS 限制了 {} {noun}的读取。请为 disktree 授予“完全磁盘访问权限”，若从终端启动，请为终端授权，然后重新打开。",
                 widgets::human_count(errors)
             )))
             .child(
                 button(
                     "privacy",
-                    "Open Privacy Settings",
+                    tr("Open Privacy Settings", "打开隐私设置"),
                     ButtonVariant::Outline,
                     cx,
                 )
@@ -2584,22 +2683,33 @@ fn administrator_line(
     }
     let errors = app.progress.errors;
     let message = if errors > 0 {
-        let noun = if errors == 1 { "item" } else { "items" };
+        let noun = if errors == 1 {
+            tr("item", "项")
+        } else {
+            tr("items", "项")
+        };
         // With `-l` the elevated copy walks too: only the reading is gained.
         let faster = if app.options.follow_links {
             ""
         } else {
-            ", and a whole drive several times faster"
+            tr(
+                ", and a whole drive several times faster",
+                "，整盘扫描还可加快数倍",
+            )
         };
-        format!(
+        tr_format!(
             "Windows kept {} {noun} unreadable. Run as administrator to read \
              them{faster}.",
+            "Windows 限制了 {} {noun}的读取。以管理员身份运行可读取这些内容{faster}。",
             widgets::human_count(errors)
         )
     } else if app.file_table && !app.options.follow_links {
-        "Run as administrator to read the whole drive from its file table: \
-         several times faster than this walk."
-            .to_owned()
+        tr(
+            "Run as administrator to read the whole drive from its file table: \
+         several times faster than this walk.",
+            "以管理员身份运行可直接读取整盘的文件表，比逐目录扫描快数倍。",
+        )
+        .to_owned()
     } else {
         return None;
     };
@@ -2607,7 +2717,10 @@ fn administrator_line(
     let message = if app.marks.is_empty() {
         message
     } else {
-        format!("{message} Restarting drops the marks.")
+        tr_format!(
+            "{message} Restarting drops the marks.",
+            "{message} 重启将清除已有标记。"
+        )
     };
     let color = theme.warning;
     Some(
@@ -2624,7 +2737,7 @@ fn administrator_line(
             .child(
                 button(
                     "administrator",
-                    "Restart as Administrator",
+                    tr("Restart as Administrator", "以管理员身份重新启动"),
                     ButtonVariant::Outline,
                     cx,
                 )
@@ -2654,7 +2767,7 @@ fn disk_section(
         .flex_row()
         .items_center()
         .gap(space::SM)
-        .child(widgets::eyebrow("Disk", cx))
+        .child(widgets::eyebrow(tr("Disk", "磁盘"), cx))
         .child(
             div()
                 .text_size(text::CAPTION)
@@ -2663,12 +2776,17 @@ fn disk_section(
         )
         .child(div().flex_1())
         .child(
-            button("volumes", "Switch…", ButtonVariant::Outline, cx)
-                .tab_stop(false)
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.open_volumes(cx);
-                    this.apply_focus(window, cx);
-                })),
+            button(
+                "volumes",
+                tr("Switch…", "切换…"),
+                ButtonVariant::Outline,
+                cx,
+            )
+            .tab_stop(false)
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.open_volumes(cx);
+                this.apply_focus(window, cx);
+            })),
         );
     let mut section = div().flex().flex_col().gap(space::SM).child(header);
     let Some(space_info) = app.space else {
@@ -2676,7 +2794,10 @@ fn disk_section(
             div()
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child("Free space is not available here"),
+                .child(tr(
+                    "Free space is not available here",
+                    "此处无法获取可用空间",
+                )),
         );
     };
     let plan = app.plan();
@@ -2699,7 +2820,7 @@ fn disk_section(
             .child(widgets::measure(
                 number,
                 text::FIGURE,
-                format!("{unit} free"),
+                tr_format!("{unit} free", "{unit} 可用"),
                 text::BODY,
                 cx,
             ))
@@ -2714,8 +2835,9 @@ fn disk_section(
                             (text::FIGURE.0 - text::TITLE.0) * 0.2,
                         ))
                         .text_color(highlight)
-                        .child(format!(
+                        .child(tr_format!(
                             "→ {} free",
+                            "→ {} 可用",
                             human_bytes(after.available)
                         )),
                 )
@@ -2758,7 +2880,10 @@ fn disk_section(
             div()
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child(format!("not counted here: {left_out}")),
+                .child(tr_format!(
+                    "not counted here: {left_out}",
+                    "未计入当前卷：{left_out}"
+                )),
         );
     }
     section
@@ -2768,9 +2893,17 @@ fn disk_section(
                 .flex_row()
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child(format!("{} used", human_bytes(space_info.used())))
+                .child(tr_format!(
+                    "{} used",
+                    "已用 {}",
+                    human_bytes(space_info.used())
+                ))
                 .child(div().flex_1())
-                .child(format!("{} total", human_bytes(space_info.total))),
+                .child(tr_format!(
+                    "{} total",
+                    "总计 {}",
+                    human_bytes(space_info.total)
+                )),
         )
         .children(
             (!app.marks.is_empty())
@@ -2785,11 +2918,16 @@ fn disk_section(
 fn not_counted(plan: &Plan) -> Option<String> {
     let mut parts: Vec<String> = Vec::new();
     if plan.foreign() > 0 {
-        parts.push(format!("{} on other volumes", human_bytes(plan.foreign())));
+        parts.push(tr_format!(
+            "{} on other volumes",
+            "{} 位于其他卷",
+            human_bytes(plan.foreign())
+        ));
     }
     if plan.unattributed() > 0 {
-        parts.push(format!(
+        parts.push(tr_format!(
             "{} could not be placed",
+            "{} 无法确定所属卷",
             human_bytes(plan.unattributed())
         ));
     }
@@ -2836,8 +2974,9 @@ fn review_button(
                 .whitespace_nowrap()
                 .overflow_hidden()
                 .text_ellipsis()
-                .child(format!(
+                .child(tr_format!(
                     "Review {count} marked · frees {}…",
+                    "复核 {count} 个标记项 · 可释放 {}…",
                     human_bytes(reclaiming)
                 )),
         )
@@ -2851,17 +2990,17 @@ fn review_button(
 fn key_bar(app: &Disktree, theme: &Theme, cx: &App) -> Div {
     // Most useful first, so a narrow window clips the least useful.
     let hints: [(&str, &str); 11] = [
-        ("space", "mark"),
-        ("enter", "open"),
-        ("\u{232b}", "up"),
-        ("c", "review"),
-        ("hjkl", "move"),
-        ("/", "filter"),
-        ("[ ]", "depth"),
-        ("t", "mode"),
-        ("0", "reset"),
-        ("v", "volumes"),
-        ("r", "rescan"),
+        ("space", tr("mark", "标记")),
+        ("enter", tr("open", "打开")),
+        ("\u{232b}", tr("up", "上一级")),
+        ("c", tr("review", "复核")),
+        ("hjkl", tr("move", "移动")),
+        (tr("/", "筛选"), "filter"),
+        (tr("[ ]", "深度"), "depth"),
+        ("t", tr("mode", "显示模式")),
+        (tr("0", "重置"), "reset"),
+        ("v", tr("volumes", "存储卷")),
+        ("r", tr("rescan", "重扫")),
     ];
     let mut lane = div()
         .flex()
@@ -2895,29 +3034,33 @@ fn key_bar(app: &Disktree, theme: &Theme, cx: &App) -> Div {
         );
     }
     let scan = if app.is_indexing() {
-        "Indexing · incomplete".to_string()
+        tr("Indexing · incomplete", "正在建立索引 · 尚未完成").to_string()
     } else if app.progress.cancelled {
-        format!(
+        tr_format!(
             "scan cancelled \u{00b7} {} entries \u{00b7} r scans again",
+            "扫描已取消 · {} 项 · 按 r 重扫",
             widgets::human_count(app.progress.files)
         )
     } else {
         let elapsed = app.scan_elapsed.map_or_else(String::new, |time| {
-            format!(" \u{00b7} {:.1} s", time.as_secs_f32())
+            tr_format!(" \u{00b7} {:.1} s", " · {:.1} 秒", time.as_secs_f32())
         });
-        format!(
+        tr_format!(
             "scan {} entries{elapsed}",
+            "已扫描 {} 项{elapsed}",
             widgets::human_count(app.progress.files)
         )
     };
-    row.child(widgets::hint("?", "all keys", cx).flex_shrink_0())
-        .child(
-            div()
-                .flex_shrink_0()
-                .text_size(text::CAPTION)
-                .text_color(theme.secondary.opacity(0.7))
-                .child(scan),
-        )
+    row.child(
+        widgets::hint(tr("?", "全部快捷键"), "all keys", cx).flex_shrink_0(),
+    )
+    .child(
+        div()
+            .flex_shrink_0()
+            .text_size(text::CAPTION)
+            .text_color(theme.secondary.opacity(0.7))
+            .child(scan),
+    )
 }
 
 /// What the viewport shows while the first scan is running.
@@ -2948,11 +3091,14 @@ fn scanning_panel(
         .text_size(text::BODY)
         .text_color(theme.secondary)
         .child(if error.is_some() {
-            "Scan failed"
+            tr("Scan failed", "扫描失败")
         } else if app.progress.cancelled {
-            "Indexing stopped"
+            tr("Indexing stopped", "索引已停止")
         } else {
-            "Waiting for the first indexed entries…"
+            tr(
+                "Waiting for the first indexed entries…",
+                "正在等待首批索引结果…",
+            )
         })
         .children(error.map(|error| {
             div()
@@ -2962,11 +3108,18 @@ fn scanning_panel(
         }))
         .when(!app.is_indexing(), |panel| {
             panel.child(
-                button("scan-again", "Scan again", ButtonVariant::Outline, cx)
-                    .on_click(cx.listener(|this, _, window, cx| {
+                button(
+                    "scan-again",
+                    tr("Scan again", "重新扫描"),
+                    ButtonVariant::Outline,
+                    cx,
+                )
+                .on_click(cx.listener(
+                    |this, _, window, cx| {
                         this.start_scan(cx);
                         window.focus(&this.focus, cx);
-                    })),
+                    },
+                )),
             )
         })
 }
@@ -2990,8 +3143,9 @@ fn indexing_compact(
                 .min_w_0()
                 .truncate()
                 .font_family(theme.mono_font.clone())
-                .child(format!(
+                .child(tr_format!(
                     "{} files",
+                    "{} 个文件",
                     widgets::human_count(app.progress.files)
                 )),
         )
@@ -3001,15 +3155,23 @@ fn indexing_compact(
                 .min_w_0()
                 .truncate()
                 .font_family(theme.mono_font.clone())
-                .child(format!("{} measured", human_bytes(app.progress.bytes))),
+                .child(tr_format!(
+                    "{} measured",
+                    "已统计 {}",
+                    human_bytes(app.progress.bytes)
+                )),
         )
         .child(
-            button("cancel-scan", "Stop", ButtonVariant::Outline, cx).on_click(
-                cx.listener(|this, _, window, cx| {
-                    this.cancel_scan(cx);
-                    window.focus(&this.focus, cx);
-                }),
-            ),
+            button(
+                "cancel-scan",
+                tr("Stop", "停止"),
+                ButtonVariant::Outline,
+                cx,
+            )
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.cancel_scan(cx);
+                window.focus(&this.focus, cx);
+            })),
         )
 }
 
@@ -3027,24 +3189,25 @@ fn indexing_progress(
     let (heading, why) = app.scan_activity_summary().unwrap_or_else(|| {
         (
             if app.is_refreshing() {
-                "Refreshing".into()
+                tr("Refreshing", "正在刷新").into()
             } else {
-                "Scanning".into()
+                tr("Scanning", "正在扫描").into()
             },
             if app.remote.is_some() {
                 app.remote_progress.stage.label().to_owned()
             } else {
-                "Reading this computer".into()
+                tr("Reading this computer", "正在读取本机").into()
             },
         )
     });
     let meta_badge = if app.progress.errors > 0 {
-        format!(
+        tr_format!(
             "{elapsed} s · {} err",
+            "{elapsed} 秒 · {} 处错误",
             widgets::human_count(app.progress.errors)
         )
     } else {
-        format!("{elapsed} s")
+        tr_format!("{elapsed} s", "{elapsed} 秒")
     };
     let path = if app.remote.is_some() {
         app.remote_progress.directory.as_deref()
@@ -3056,7 +3219,7 @@ fn indexing_progress(
         })
     };
     let full_path = path.map_or_else(
-        || "Waiting for first directory…".into(),
+        || tr("Waiting for first directory…", "正在等待首个目录…").into(),
         |path| path.display().to_string(),
     );
     // Split by the scanned machine's rules: a Unix host's `a\b` is one name.
@@ -3145,15 +3308,22 @@ fn indexing_progress(
                         ),
                 )
                 .child(with_tooltip(
-                    button("cancel-scan", "Stop", ButtonVariant::Outline, cx)
-                        .tab_stop(false)
-                        .px(space::XS)
-                        .py(space::XXS)
-                        .on_click(cx.listener(|this, _, window, cx| {
+                    button(
+                        "cancel-scan",
+                        tr("Stop", "停止"),
+                        ButtonVariant::Outline,
+                        cx,
+                    )
+                    .tab_stop(false)
+                    .px(space::XS)
+                    .py(space::XXS)
+                    .on_click(cx.listener(
+                        |this, _, window, cx| {
                             this.cancel_scan(cx);
                             window.focus(&this.focus, cx);
-                        })),
-                    "Stop scan · Esc",
+                        },
+                    )),
+                    tr("Stop scan · Esc", "停止扫描 · Esc"),
                 )),
         )
         .child(
@@ -3169,7 +3339,7 @@ fn indexing_progress(
             panel.child(
                 button(
                     "indexing-auth-link",
-                    "Open login link",
+                    tr("Open login link", "打开登录链接"),
                     ButtonVariant::Outline,
                     cx,
                 )
@@ -3185,17 +3355,17 @@ fn indexing_progress(
                 .gap(space::SM)
                 .pt(space::XXS)
                 .child(stat(
-                    "Measured",
+                    tr("Measured", "已统计"),
                     human_bytes(app.progress.bytes),
                     "indexing-bytes",
                 ))
                 .child(stat(
-                    "Files",
+                    tr("Files", "文件数"),
                     widgets::human_count(app.progress.files),
                     "indexing-files",
                 ))
                 .child(stat(
-                    "Dirs",
+                    tr("Dirs", "目录数"),
                     widgets::human_count(app.progress.dirs),
                     "indexing-dirs",
                 )),
@@ -3222,22 +3392,26 @@ fn find_field(app: &Disktree, theme: &Theme) -> Div {
     // What the text matches, said beside it as it is typed, and what Enter
     // and Escape will do with it.
     let (summary, hint) = match app.find.matches() {
-        None if app.find.is_searching() => ("searching…".to_string(), ""),
-        None => (String::new(), "type to filter"),
-        Some(matches) if matches.count == 0 => {
-            ("no matches".to_string(), "esc clears")
+        None if app.find.is_searching() => {
+            (tr("searching…", "正在搜索…").to_string(), "")
         }
+        None => (String::new(), tr("type to filter", "输入名称筛选")),
+        Some(matches) if matches.count == 0 => (
+            tr("no matches", "无匹配项").to_string(),
+            tr("esc clears", "Esc 清除"),
+        ),
         Some(matches) => (
-            format!(
+            tr_format!(
                 "{} match{} · {}",
+                "{} 个匹配项{} · {}",
                 widgets::human_count(matches.count as u64),
-                if matches.count == 1 { "" } else { "es" },
+                if matches.count == 1 { tr("", "") } else { "es" },
                 human_bytes(matches.bytes)
             ),
             if applied {
-                "esc clears"
+                tr("esc clears", "Esc 清除")
             } else {
-                "enter shows only these"
+                tr("enter shows only these", "Enter 仅显示匹配项")
             },
         ),
     };
@@ -3268,7 +3442,7 @@ fn find_field(app: &Disktree, theme: &Theme) -> Div {
         .child(if query.is_empty() {
             div()
                 .text_color(theme.secondary.opacity(0.7))
-                .child("Filter by name")
+                .child(tr("Filter by name", "按名称筛选"))
         } else {
             div().text_color(theme.bright).child(query.to_owned())
         })
@@ -3341,10 +3515,10 @@ fn review(
 
     if items.is_empty() {
         list = list.child(
-            div()
-                .p(space::XXL)
-                .text_color(theme.secondary)
-                .child("Nothing is marked. Go back and mark what should go."),
+            div().p(space::XXL).text_color(theme.secondary).child(tr(
+                "Nothing is marked. Go back and mark what should go.",
+                "暂无标记项。请返回并标记要清理的项目。",
+            )),
         );
     }
 
@@ -3372,8 +3546,8 @@ fn review(
                 .py(space::SM)
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child(format!(
-                    "{} more are marked and will be removed too. Unmark them in the treemap.",
+                .child(tr_format!(
+                    "{} more are marked and will be removed too. Unmark them in the treemap.", "另外 {} 个标记项也会被清理。如需保留，请在矩形树图中取消标记。",
                     items.len() - LIST_LIMIT
                 )),
         );
@@ -3386,9 +3560,10 @@ fn review(
         .flex_1()
         .min_h_0()
         .child(screen_header(
-            "Review",
-            &format!(
+            tr("Review", "复核"),
+            &tr_format!(
                 "{} marked \u{00b7} {} to free",
+                "已标记 {} 项 · 可释放 {}",
                 app.marks.len(),
                 human_bytes(plan.bytes())
             ),
@@ -3467,7 +3642,11 @@ fn mark_row(
                 ),
         )
         .children(covered.then(|| {
-            widgets::chip("Inside a marked directory", theme.secondary, cx)
+            widgets::chip(
+                tr("Inside a marked directory", "位于已标记的目录中"),
+                theme.secondary,
+                cx,
+            )
         }))
         .children(
             blocked.map(|reason| widgets::chip(reason, theme.warning, cx)),
@@ -3494,7 +3673,7 @@ fn mark_row(
         .child(
             button(
                 ElementId::Name(SharedString::from(format!("unmark-{index}"))),
-                "Unmark",
+                tr("Unmark", "取消标记"),
                 ButtonVariant::Outline,
                 cx,
             )
@@ -3517,8 +3696,9 @@ fn review_summary(
     let reclaiming = plan.reclaim();
     // The part of the saving that lands elsewhere, said rather than added to
     // this volume's projection, so the two numbers cannot be confused.
-    let left_out = not_counted(plan)
-        .map(|left_out| widgets::row("Not counted here", left_out, cx));
+    let left_out = not_counted(plan).map(|left_out| {
+        widgets::row(tr("Not counted here", "未计入当前卷"), left_out, cx)
+    });
     let trash = app.trash_backend.is_available();
 
     // One silhouette for one either-or choice, reversible option first.
@@ -3526,8 +3706,9 @@ fn review_summary(
     let mode = button_group(
         "removal-mode",
         vec![
-            ChoiceItem::new("trash", "Move to trash").disabled(!trash),
-            ChoiceItem::new("permanent", "Delete permanently"),
+            ChoiceItem::new("trash", tr("Move to trash", "移到回收站"))
+                .disabled(!trash),
+            ChoiceItem::new("permanent", tr("Delete permanently", "永久删除")),
         ],
         Some(usize::from(app.removal_mode == RemovalMode::Permanent)),
         move |index, _, cx| {
@@ -3545,19 +3726,21 @@ fn review_summary(
     );
 
     let explanation = if app.remote.is_some() {
-        "Read-only SSH session. Export the selection; nothing is \
-         deleted here. Free space is sampled at scan time."
+        tr("Read-only SSH session. Export the selection; nothing is \
+         deleted here. Free space is sampled at scan time.", "SSH 会话为只读。你可以导出选中项，远程文件不会被删除。可用空间以扫描时的数据为准。")
             .to_string()
     } else {
         match app.removal_mode {
-            RemovalMode::Trash => format!(
+            RemovalMode::Trash => tr_format!(
                 "Recoverable from the trash until it is emptied. Uses {}.",
+                "清空回收站前可以恢复。使用的回收站：{}。",
                 app.trash_backend.label()
             ),
-            RemovalMode::Permanent => {
-                "Deleted at once, like rm -rf. Nothing is recoverable."
-                    .to_string()
-            }
+            RemovalMode::Permanent => tr(
+                "Deleted at once, like rm -rf. Nothing is recoverable.",
+                "类似 rm -rf，立即永久删除，无法恢复。",
+            )
+            .to_string(),
         }
     };
 
@@ -3576,7 +3759,7 @@ fn review_summary(
                 .flex()
                 .flex_col()
                 .gap(space::SM)
-                .child(widgets::section("What happens", cx))
+                .child(widgets::section(tr("What happens", "清理方式"), cx))
                 .children(app.remote.is_none().then_some(mode))
                 .child(
                     div()
@@ -3590,29 +3773,29 @@ fn review_summary(
                 .flex()
                 .flex_col()
                 .gap(space::SM)
-                .child(widgets::section("Totals", cx))
+                .child(widgets::section(tr("Totals", "汇总"), cx))
                 .child(widgets::row(
-                    "Marked",
+                    tr("Marked", "已标记"),
                     format!("{}", app.marks.len()),
                     cx,
                 ))
                 .child(widgets::row(
-                    "Acted on",
+                    tr("Acted on", "直接清理"),
                     format!("{}", plan.targets.len()),
                     cx,
                 ))
                 .child(widgets::row(
-                    "Nested, go with a parent",
+                    tr("Nested, go with a parent", "随上级目录清理"),
                     format!("{}", plan.covered.len()),
                     cx,
                 ))
                 .child(widgets::row(
-                    "Kept back",
+                    tr("Kept back", "保留"),
                     format!("{}", plan.blocked.len()),
                     cx,
                 ))
                 .child(widgets::row(
-                    "Space freed",
+                    tr("Space freed", "将释放的空间"),
                     human_bytes(plan.bytes()),
                     cx,
                 ))
@@ -3625,7 +3808,7 @@ fn review_summary(
                 .flex()
                 .flex_col()
                 .gap(space::SM)
-                .child(widgets::section("Volume", cx))
+                .child(widgets::section(tr("Volume", "存储卷"), cx))
                 .child(widgets::space_meter(volume, reclaiming, cx)),
         );
     }
@@ -3649,7 +3832,7 @@ fn review_summary(
                 .flex()
                 .flex_col()
                 .gap(space::XS)
-                .child(widgets::section("Kept back", cx))
+                .child(widgets::section(tr("Kept back", "保留项"), cx))
                 .child(blocked),
         );
     }
@@ -3675,7 +3858,7 @@ fn export_controls(
         .child(
             button(
                 "save-list",
-                "Save list\u{2026}",
+                tr("Save list\u{2026}", "保存清单…"),
                 ButtonVariant::Secondary,
                 cx,
             )
@@ -3687,7 +3870,7 @@ fn export_controls(
         .child(
             button(
                 "copy-prompt",
-                "Copy as prompt",
+                tr("Copy as prompt", "复制为提示词"),
                 ButtonVariant::Secondary,
                 cx,
             )
@@ -3699,7 +3882,7 @@ fn export_controls(
         .child(
             button(
                 "save-script",
-                "Save delete script…",
+                tr("Save delete script…", "保存删除脚本…"),
                 ButtonVariant::Secondary,
                 cx,
             )
@@ -3711,7 +3894,7 @@ fn export_controls(
         .child(
             button(
                 "copy-script",
-                "Copy delete script",
+                tr("Copy delete script", "复制删除脚本"),
                 ButtonVariant::Secondary,
                 cx,
             )
@@ -3731,14 +3914,21 @@ fn commit_controls(
     cx: &Context<'_, Disktree>,
 ) -> Div {
     let count = plan.targets.len();
-    let noun = if count == 1 { "item" } else { "items" };
+    let noun = if count == 1 {
+        tr("item", "项")
+    } else {
+        tr("items", "项")
+    };
     let (label, variant) = match app.removal_mode {
         RemovalMode::Trash => (
-            format!("Move {count} {noun} to trash"),
+            tr_format!(
+                "Move {count} {noun} to trash",
+                "将 {count} {noun}移到回收站"
+            ),
             ButtonVariant::Primary,
         ),
         RemovalMode::Permanent => (
-            format!("Delete {count} {noun}\u{2026}"),
+            tr_format!("Delete {count} {noun}\u{2026}", "删除 {count} {noun}…"),
             ButtonVariant::Danger,
         ),
     };
@@ -3752,13 +3942,12 @@ fn commit_controls(
         .justify_end()
         .gap(space::SM)
         .child(
-            button("back", "Back", ButtonVariant::Secondary, cx).on_click(
-                cx.listener(|this, _, window, cx| {
+            button("back", tr("Back", "返回"), ButtonVariant::Secondary, cx)
+                .on_click(cx.listener(|this, _, window, cx| {
                     this.screen = Screen::Explore;
                     cx.notify();
                     window.focus(&this.focus, cx);
-                }),
-            ),
+                })),
         )
         .child(
             button("commit", label, variant, cx)
@@ -3772,8 +3961,8 @@ fn commit_controls(
 
 fn review_footer(app: &Disktree, theme: &Theme, cx: &App) -> Div {
     let commit = match app.removal_mode {
-        RemovalMode::Trash => "move to trash",
-        RemovalMode::Permanent => "delete\u{2026}",
+        RemovalMode::Trash => tr("move to trash", "移到回收站"),
+        RemovalMode::Permanent => tr("delete\u{2026}", "删除…"),
     };
     div()
         .flex()
@@ -3792,26 +3981,27 @@ fn review_footer(app: &Disktree, theme: &Theme, cx: &App) -> Div {
         .children(
             app.remote
                 .is_none()
-                .then(|| widgets::hint("m", "trash", cx)),
+                .then(|| widgets::hint("m", tr("trash", "回收站"), cx)),
         )
         .children(
             app.remote
                 .is_none()
-                .then(|| widgets::hint("p", "permanent", cx)),
+                .then(|| widgets::hint("p", tr("permanent", "永久删除"), cx)),
         )
-        .child(widgets::hint("e", "save script", cx))
-        .child(widgets::hint("y", "copy script", cx))
-        .child(widgets::hint("!", "unmark all", cx))
-        .child(widgets::hint("s", "save list", cx))
-        .child(widgets::hint("a", "copy as prompt", cx))
-        .child(widgets::hint("esc", "back", cx))
+        .child(widgets::hint("e", tr("save script", "保存脚本"), cx))
+        .child(widgets::hint("y", tr("copy script", "复制脚本"), cx))
+        .child(widgets::hint(tr("!", "取消全部标记"), "unmark all", cx))
+        .child(widgets::hint("s", tr("save list", "保存清单"), cx))
+        .child(widgets::hint("a", tr("copy as prompt", "复制为提示词"), cx))
+        .child(widgets::hint("esc", tr("back", "返回"), cx))
         .child(div().flex_1())
         .child(
             div()
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child(format!(
+                .child(tr_format!(
                     "{} available",
+                    "可用 {}",
                     app.space.map_or_else(
                         || "?".into(),
                         |space| human_bytes(space.available)
@@ -3892,8 +4082,13 @@ fn running(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
         .flex_1()
         .min_h_0()
         .child(screen_header(
-            "Removing",
-            &format!("{} of {} done", done, summary.total),
+            tr("Removing", "正在清理"),
+            &tr_format!(
+                "{} of {} done",
+                "已完成 {} / {} 项",
+                done,
+                summary.total
+            ),
             &theme,
             cx,
         ))
@@ -3907,8 +4102,9 @@ fn running(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
                 .min_h_0()
                 .child(widgets::meter_row(
                     "progress",
-                    format!(
+                    tr_format!(
                         "{} removed · {} to free",
+                        "已清理 {} · 预计释放 {}",
                         summary.removed,
                         human_bytes(summary.bytes)
                     ),
@@ -3935,7 +4131,11 @@ fn running(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
                 .py(space::SM)
                 .border_t_1()
                 .border_color(theme.divider())
-                .child(widgets::hint("esc", "stop after the current item", cx)),
+                .child(widgets::hint(
+                    "esc",
+                    tr("stop after the current item", "完成当前项后停止"),
+                    cx,
+                )),
         )
 }
 
@@ -3991,14 +4191,14 @@ fn done(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
                 .flex_row()
                 .gap(space::XXL)
                 .child(widgets::stat_colored(
-                    "removed",
-                    format!("{} items", summary.removed),
+                    tr("removed", "已清理"),
+                    tr_format!("{} items", "{} 项", summary.removed),
                     theme.success,
                     cx,
                 ))
-                .child(widgets::stat("bytes claimed", human_bytes(summary.bytes), cx))
+                .child(widgets::stat(tr("bytes claimed", "清理项目占用"), human_bytes(summary.bytes), cx))
                 .child(widgets::stat_colored(
-                    "failed",
+                    tr("failed", "失败"),
                     format!("{}", summary.failed),
                     if summary.failed > 0 {
                         theme.danger
@@ -4009,7 +4209,7 @@ fn done(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
                 ))
                 .children(measured.map(|delta| {
                     widgets::stat_colored(
-                        "volume freed",
+                        tr("volume freed", "卷实际释放空间"),
                         if delta >= 0 {
                             format!("+{}", human_bytes(delta.unsigned_abs()))
                         } else {
@@ -4024,7 +4224,7 @@ fn done(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
             div()
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child("The treemap is being re-scanned so the numbers on screen match the disk again."),
+                .child(tr("The treemap is being re-scanned so the numbers on screen match the disk again.", "正在重新扫描，更新矩形树图中的磁盘数据。")),
         );
 
     if let Some(space) = app.space {
@@ -4032,8 +4232,12 @@ fn done(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
     }
     if app.is_indexing() {
         body = body.child(widgets::meter_row(
-            "re-scanning",
-            format!("{} files", widgets::human_count(app.progress.files)),
+            tr("re-scanning", "正在重新扫描"),
+            tr_format!(
+                "{} files",
+                "{} 个文件",
+                widgets::human_count(app.progress.files)
+            ),
             0.0,
             theme.accent,
             cx,
@@ -4042,7 +4246,10 @@ fn done(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
     if summary.failed > 0 {
         body = body
             .child(separator(cx))
-            .child(widgets::section("what could not be removed", cx))
+            .child(widgets::section(
+                tr("what could not be removed", "未能清理的项目"),
+                cx,
+            ))
             .child(failures);
     }
 
@@ -4051,7 +4258,12 @@ fn done(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
         .flex_col()
         .flex_1()
         .min_h_0()
-        .child(screen_header("Done", "removal finished", &theme, cx))
+        .child(screen_header(
+            tr("Done", "完成"),
+            tr("removal finished", "清理结束"),
+            &theme,
+            cx,
+        ))
         .child(body)
         .child(
             div()
@@ -4065,14 +4277,21 @@ fn done(app: &Disktree, cx: &gpui_kit::Context<'_, Disktree>) -> Div {
                 .border_color(theme.divider())
                 .child(
                     // An acknowledgement: the result is already on screen.
-                    button("continue", "Done", ButtonVariant::Primary, cx)
-                        .on_click(cx.listener(|this, _, window, cx| {
+                    button(
+                        "continue",
+                        tr("Done", "完成"),
+                        ButtonVariant::Primary,
+                        cx,
+                    )
+                    .on_click(cx.listener(
+                        |this, _, window, cx| {
                             this.screen = Screen::Explore;
                             cx.notify();
                             window.focus(&this.focus, cx);
-                        })),
+                        },
+                    )),
                 )
-                .child(widgets::hint("enter", "continue", cx)),
+                .child(widgets::hint("enter", tr("continue", "继续"), cx)),
         )
 }
 
@@ -4183,9 +4402,15 @@ fn card_surface(cx: &gpui_kit::App) -> Div {
 /// at the pointer, over the button itself.
 fn history_card(app: &Disktree, back: bool, cx: &gpui_kit::App) -> Div {
     let (label, keys) = if back {
-        ("Back", "alt \u{2190} \u{00b7} side button")
+        (
+            tr("Back", "返回"),
+            tr("alt \u{2190} \u{00b7} side button", "Alt + ← · 鼠标侧键"),
+        )
     } else {
-        ("Forward", "alt \u{2192} \u{00b7} side button")
+        (
+            tr("Forward", "前进"),
+            tr("alt \u{2192} \u{00b7} side button", "Alt + → · 鼠标侧键"),
+        )
     };
     let card = app
         .history_target(back)
@@ -4204,9 +4429,9 @@ pub fn hover_tooltip(app: &Disktree, cx: &gpui_kit::App) -> Option<Div> {
     let crumbs = app.hovered.as_deref()?;
     let is_dir = app.node_at(crumbs)?.is_dir();
     let keys = if is_dir {
-        "space mark · enter open"
+        tr("space mark · enter open", "空格标记 · Enter 打开")
     } else {
-        "space mark"
+        tr("space mark", "空格标记")
     };
     node_card(app, crumbs, keys, cx)
 }
@@ -4295,8 +4520,9 @@ fn node_card(
                 div()
                     .text_size(text::CAPTION)
                     .text_color(theme.secondary)
-                    .child(format!(
+                    .child(tr_format!(
                         "{} files · {} dirs · {} direct",
+                        "{} 个文件 · {} 个目录 · 直接占用 {}",
                         widgets::human_count(node.files),
                         widgets::human_count(
                             u64::from(node.dirs)
@@ -4310,33 +4536,47 @@ fn node_card(
     match app.tile_freshness(crumbs) {
         treemap_view::TileFreshness::Fresh => {}
         treemap_view::TileFreshness::Stale => {
-            badges = badges.child(widgets::chip("Stale", theme.secondary, cx));
+            badges = badges.child(widgets::chip(
+                tr("Stale", "待更新"),
+                theme.secondary,
+                cx,
+            ));
         }
         treemap_view::TileFreshness::Scheduled => {
             badges = badges.child(widgets::chip(
-                "Queued for refresh",
+                tr("Queued for refresh", "正在等待刷新"),
                 theme.secondary,
                 cx,
             ));
         }
         treemap_view::TileFreshness::Updating => {
             badges = badges.child(widgets::chip(
-                "Refreshing…",
+                tr("Refreshing…", "正在刷新…"),
                 theme.foreground,
                 cx,
             ));
         }
     }
     if hidden {
-        badges = badges.child(widgets::chip("Hidden", theme.secondary, cx));
+        badges = badges.child(widgets::chip(
+            tr("Hidden", "隐藏"),
+            theme.secondary,
+            cx,
+        ));
     }
     if marked {
-        badges =
-            badges.child(widgets::chip("Marked for removal", theme.danger, cx));
+        badges = badges.child(widgets::chip(
+            tr("Marked for removal", "已标记待清理"),
+            theme.danger,
+            cx,
+        ));
     }
     if let Some(ancestor) = covered {
         badges = badges.child(widgets::chip(
-            format!("Inside marked {ancestor}"),
+            tr_format!(
+                "Inside marked {ancestor}",
+                "位于已标记的 {ancestor} 中"
+            ),
             theme.secondary,
             cx,
         ));
@@ -4379,56 +4619,134 @@ fn help_overlay(app: &Disktree, cx: &Context<'_, Disktree>) -> Stateful<Div> {
     // Sentence case, and the tile a key acts on is always the one under the
     // pointer if the pointer moved last, else the keyboard selection.
     let rows = [
-        ("space / x", "Mark or unmark the tile you point at"),
-        (MODIFIER_CLICK, "Mark without moving the selection"),
-        ("enter", "Open that directory, at any depth"),
-        ("\u{232b} / esc", "Go up one directory"),
+        (
+            "space / x",
+            tr(
+                "Mark or unmark the tile you point at",
+                "标记或取消标记鼠标指向的方块",
+            ),
+        ),
+        (
+            MODIFIER_CLICK,
+            tr("Mark without moving the selection", "标记时保持当前选中项"),
+        ),
+        (
+            "enter",
+            tr(
+                "Open that directory, at any depth",
+                "打开该目录（不限层级）",
+            ),
+        ),
+        (
+            "\u{232b} / esc",
+            tr("Go up one directory", "返回上一级目录"),
+        ),
         (
             "alt \u{2190} / \u{2192}",
-            "Back or forward, as do the mouse's side buttons",
+            tr(
+                "Back or forward, as do the mouse's side buttons",
+                "后退或前进，也可使用鼠标侧键",
+            ),
         ),
         (
             "\u{2190} \u{2191} \u{2193} \u{2192}",
-            "Move between tiles at this level",
+            tr("Move between tiles at this level", "在同一级的方块间移动"),
         ),
-        ("tab", "Next largest sibling"),
-        ("scroll", "Zoom toward a directory, then go into it"),
-        ("shift-scroll", "Pan the magnified view"),
-        ("[ / ]", "Draw fewer or more levels at once"),
-        ("- / = / 0", "Magnify, shrink, or reset the view"),
-        (MODIFIER_ZOOM, "Interface zoom"),
+        (
+            "tab",
+            tr("Next largest sibling", "选择下一个较小的同级项目"),
+        ),
+        (
+            "scroll",
+            tr(
+                "Zoom toward a directory, then go into it",
+                "放大并进入指向的目录",
+            ),
+        ),
+        (
+            "shift-scroll",
+            tr("Pan the magnified view", "平移放大后的视图"),
+        ),
+        (
+            tr("[ / ]", "减少或增加同时显示的层数"),
+            "Draw fewer or more levels at once",
+        ),
+        (
+            tr("- / = / 0", "放大、缩小或重置视图"),
+            "Magnify, shrink, or reset the view",
+        ),
+        (MODIFIER_ZOOM, tr("Interface zoom", "缩放界面")),
         (
             "/",
-            "Filter by name: only matches keep their colour; enter shows only them",
+            tr(
+                "Filter by name: only matches keep their colour; enter shows only them",
+                "按名称筛选。匹配项保留颜色，按 Enter 仅显示匹配项",
+            ),
         ),
-        ("c", "Review the marked list"),
-        ("t", "Size, files or age: what areas and colours say"),
-        ("r", "Scan again from the same root"),
-        ("esc", "Stop a scan in progress"),
-        ("v", "Scan another volume"),
-        (MODIFIER_OPEN, "Choose another directory to scan"),
-        ("g", "The whole disk; click any directory above to widen"),
-        ("d", "Disk usage or apparent size"),
-        ("i", "Include or skip hidden entries"),
-        ("p", "Show or hide the selection line"),
+        ("c", tr("Review the marked list", "复核标记清单")),
+        (
+            "t",
+            tr(
+                "Size, files or age: what areas and colours say",
+                "切换大小、文件数或修改时间，改变面积和颜色的含义",
+            ),
+        ),
+        (
+            "r",
+            tr("Scan again from the same root", "从当前根目录重新扫描"),
+        ),
+        ("esc", tr("Stop a scan in progress", "停止正在进行的扫描")),
+        ("v", tr("Scan another volume", "扫描其他存储卷")),
+        (
+            MODIFIER_OPEN,
+            tr("Choose another directory to scan", "选择其他目录来扫描"),
+        ),
+        (
+            "g",
+            tr(
+                "The whole disk; click any directory above to widen",
+                "扫描整块磁盘。点击上方父目录可扩大扫描范围",
+            ),
+        ),
+        (
+            "d",
+            tr("Disk usage or apparent size", "切换实际占用和逻辑大小"),
+        ),
+        (
+            "i",
+            tr("Include or skip hidden entries", "显示或隐藏隐藏项目"),
+        ),
+        (
+            "p",
+            tr("Show or hide the selection line", "显示或隐藏选中项指示线"),
+        ),
         (
             "o",
             if cfg!(target_os = "macos") {
-                "Show it in Finder"
+                tr("Show it in Finder", "在访达中显示")
             } else if cfg!(windows) {
-                "Show it in File Explorer"
+                tr("Show it in File Explorer", "在文件资源管理器中显示")
             } else {
-                "Show it in the file manager"
+                tr("Show it in the file manager", "在文件管理器中显示")
             },
         ),
-        ("q", "Quit"),
+        ("q", tr("Quit", "退出")),
         ("", ""),
         (
-            "Review screen",
-            "m trash \u{00b7} p permanent \u{00b7} ! unmark all \u{00b7} s save list \u{00b7} a copy as prompt",
+            tr("Review screen", "复核页面"),
+            tr(
+                "m trash \u{00b7} p permanent \u{00b7} ! unmark all \u{00b7} s save list \u{00b7} a copy as prompt",
+                "m 移到回收站 · p 永久删除 · ! 取消全部标记 · s 保存清单 · a 复制为提示词",
+            ),
         ),
-        ("", "enter commits \u{00b7} esc goes back"),
-        ("", "A permanent deletion always asks first"),
+        (
+            tr("", "Enter 确认 · Esc 返回"),
+            "enter commits \u{00b7} esc goes back",
+        ),
+        (
+            tr("", "永久删除前始终需要确认"),
+            "A permanent deletion always asks first",
+        ),
     ];
 
     let mut keys = div().flex().flex_col().gap(space::SM);
@@ -4471,7 +4789,7 @@ fn help_overlay(app: &Disktree, cx: &Context<'_, Disktree>) -> Stateful<Div> {
         .child(page_header(
             "help-close",
             gpui_omarchy::IconName::Keyboard,
-            "Keyboard and mouse",
+            tr("Keyboard and mouse", "键盘和鼠标"),
             close,
             cx,
         ))
@@ -4480,8 +4798,9 @@ fn help_overlay(app: &Disktree, cx: &Context<'_, Disktree>) -> Stateful<Div> {
             div()
                 .text_size(text::CAPTION)
                 .text_color(theme.secondary)
-                .child(format!(
+                .child(tr_format!(
                     "?, esc or a click outside closes \u{00b7} {} \u{00b7} {}",
+                    "按 ?、Esc 或点击外部关闭 · {} · {}",
                     app.root_path.display(),
                     app.options.metric.label()
                 )),
