@@ -13,6 +13,7 @@ pub mod export;
 pub mod filter;
 pub mod identity;
 pub mod insights;
+pub mod locale;
 pub mod path_style;
 pub mod payload;
 pub mod remote;

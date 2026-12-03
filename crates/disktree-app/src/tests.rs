@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use disktree_core::locale::tr;
 use disktree_core::path_style::PathStyle;
 use disktree_core::removal::RemovalMode;
 use disktree_core::scan::{ScanOptions, scan};
@@ -511,11 +512,9 @@ fn remote_root_acceptance_never_stats_the_path_locally(
         assert_eq!(app.root_path, PathBuf::from("/only-on-the-remote-host"));
         assert!(app.marks.is_empty() && app.remote_identity.is_none());
         assert!(app.tree.is_none() && !app.is_indexing());
-        assert!(
-            app.scan_error
-                .as_ref()
-                .is_some_and(|error| error.contains("invalid SSH"))
-        );
+        assert!(app.scan_error.as_ref().is_some_and(|error| {
+            error.contains(tr("invalid SSH", "SSH 目标无效"))
+        }));
     });
 }
 
@@ -950,7 +949,9 @@ fn right_click_selects_the_tile_and_reveals_it(cx: &mut TestAppContext) {
     });
     assert_eq!(selected, Some(target), "the clicked tile is selected");
     assert!(
-        notice.is_some_and(|text| text.contains("no longer on disk")),
+        notice.is_some_and(
+            |text| text.contains(tr("no longer on disk", "磁盘上已找不到"))
+        ),
         "the reveal ran for it"
     );
 }
@@ -1205,7 +1206,10 @@ fn showing_a_tile_that_is_gone_says_so_instead(cx: &mut TestAppContext) {
     press(cx, "o");
     let notice = read(&view, cx, |app| app.notice.clone());
     let (message, _) = notice.expect("a notice");
-    assert!(message.contains("no longer on disk"), "{message}");
+    assert!(
+        message.contains(tr("no longer on disk", "磁盘上已找不到")),
+        "{message}"
+    );
 }
 
 #[gpui_kit::test]
@@ -1375,7 +1379,10 @@ fn the_review_screen_copies_the_list_as_an_agent_prompt(
         .read_from_clipboard()
         .and_then(|item| item.text())
         .expect("a prompt on the clipboard");
-    assert!(copied.contains("free up disk space"), "{copied}");
+    assert!(
+        copied.contains(tr("free up disk space", "释放磁盘空间")),
+        "{copied}"
+    );
     assert!(
         copied.contains(&format!("- {}", junk.display())),
         "{copied}"
@@ -1383,7 +1390,9 @@ fn the_review_screen_copies_the_list_as_an_agent_prompt(
     assert!(junk.exists(), "nothing was removed");
     let notice = read(&view, cx, |app| app.notice.clone());
     assert!(
-        notice.is_some_and(|(message, _)| message.contains("copied")),
+        notice.is_some_and(
+            |(message, _)| message.contains(tr("copied", "已复制"))
+        ),
         "the copy is confirmed"
     );
 }
@@ -1429,7 +1438,7 @@ fn remote_review_copies_host_guarded_script_and_prompt(
         .expect("prompt on clipboard");
     assert!(prompt.contains("actual-server"));
     assert!(prompt.contains("abcdefabcdefabcdefabcdefabcdefab"));
-    assert!(prompt.contains("MANDATORY HOST CHECK"));
+    assert!(prompt.contains(tr("MANDATORY HOST CHECK", "必须核对主机")));
     assert!(temp.path().join("junk/blob.bin").exists());
 }
 
@@ -2212,7 +2221,9 @@ fn marking_a_directory_marks_everything_inside_it(cx: &mut TestAppContext) {
         )
     });
     assert_eq!(count, 1);
-    assert!(notice.is_some_and(|text| text.contains("goes with the marked")));
+    assert!(notice.is_some_and(|text| {
+        text.contains(tr("goes with the marked", "随已标记的"))
+    }));
 
     // Unmarking the directory unmarks everything.
     update(&view, cx, |app, cx| app.toggle_mark(&junk, cx));

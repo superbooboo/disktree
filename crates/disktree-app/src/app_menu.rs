@@ -5,6 +5,7 @@
 //! draws no menu bar on Linux or Windows, so there the same actions get the
 //! shortcuts their users expect, with ctrl, and nothing else.
 
+use disktree_core::locale::tr;
 use gpui_kit::{App, KeyBinding, Menu, MenuItem, SystemMenuType};
 
 pub use menu_actions::*;
@@ -92,25 +93,34 @@ pub fn install(cx: &mut App) {
     ]);
     cx.set_menus([
         Menu::new("disktree").items([
-            MenuItem::os_submenu("Services", SystemMenuType::Services),
+            MenuItem::os_submenu(
+                tr("Services", "服务"),
+                SystemMenuType::Services,
+            ),
             MenuItem::separator(),
-            MenuItem::action("Hide disktree", Hide),
-            MenuItem::action("Hide Others", HideOthers),
-            MenuItem::action("Show All", ShowAll),
+            MenuItem::action(tr("Hide disktree", "隐藏 disktree"), Hide),
+            MenuItem::action(tr("Hide Others", "隐藏其他应用"), HideOthers),
+            MenuItem::action(tr("Show All", "全部显示"), ShowAll),
             MenuItem::separator(),
-            MenuItem::action("Quit disktree", Quit),
+            MenuItem::action(tr("Quit disktree", "退出 disktree"), Quit),
         ]),
-        Menu::new("File").items([
-            MenuItem::action("Open Folder\u{2026}", OpenFolder),
-            MenuItem::action("Show in Finder", ShowInFinder),
+        Menu::new(tr("File", "文件")).items([
+            MenuItem::action(
+                tr("Open Folder\u{2026}", "打开文件夹…"),
+                OpenFolder,
+            ),
+            MenuItem::action(
+                tr("Show in Finder", "在访达中显示"),
+                ShowInFinder,
+            ),
             MenuItem::separator(),
-            MenuItem::action("Rescan", Rescan),
+            MenuItem::action(tr("Rescan", "重新扫描"), Rescan),
             MenuItem::separator(),
-            MenuItem::action("Close Window", CloseWindow),
+            MenuItem::action(tr("Close Window", "关闭窗口"), CloseWindow),
         ]),
-        Menu::new("Go").items([
-            MenuItem::action("Back", GoBack),
-            MenuItem::action("Forward", GoForward),
+        Menu::new(tr("Go", "前往")).items([
+            MenuItem::action(tr("Back", "返回"), GoBack),
+            MenuItem::action(tr("Forward", "前进"), GoForward),
         ]),
     ]);
 }

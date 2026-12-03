@@ -24,6 +24,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 
+use crate::locale::tr;
+use crate::tr_format;
+
 /// One path the user asked to remove.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Target {
@@ -45,17 +48,22 @@ pub enum RemovalMode {
 }
 
 impl RemovalMode {
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Permanent => "Delete permanently",
-            Self::Trash => "Move to trash",
+            Self::Permanent => tr("Delete permanently", "永久删除"),
+            Self::Trash => tr("Move to trash", "移到回收站"),
         }
     }
 
-    pub const fn detail(self) -> &'static str {
+    pub fn detail(self) -> &'static str {
         match self {
-            Self::Permanent => "rm -rf: unrecoverable",
-            Self::Trash => "recoverable until the trash is emptied",
+            Self::Permanent => {
+                tr("rm -rf: unrecoverable", "类似 rm -rf，无法恢复")
+            }
+            Self::Trash => tr(
+                "recoverable until the trash is emptied",
+                "清空回收站前可以恢复",
+            ),
         }
     }
 }
@@ -360,11 +368,19 @@ fn system_drive() -> PathBuf {
 }
 
 /// What to use instead, said when a system tree is refused.
-#[cfg(not(windows))]
-const SYSTEM_TOOLS: &str = "remove it with the tool that installed it";
-
-#[cfg(windows)]
-const SYSTEM_TOOLS: &str = "use Settings, or the program's own uninstaller";
+fn system_tools() -> &'static str {
+    if cfg!(windows) {
+        tr(
+            "use Settings, or the program's own uninstaller",
+            "请在系统设置中卸载，或使用程序自带的卸载工具",
+        )
+    } else {
+        tr(
+            "remove it with the tool that installed it",
+            "请使用安装时所用的工具卸载",
+        )
+    }
+}
 
 /// The system tree the path keyed `key` is in, if any. The home directory is
 /// never system, wherever it lives.
@@ -421,10 +437,19 @@ fn refuse(
     let root_key = guard_key(root);
     let home_key = home.map(|home| home.key.as_path());
     if path.parent().is_none() {
-        return Some("the filesystem root cannot be removed".into());
+        return Some(
+            tr(
+                "the filesystem root cannot be removed",
+                "无法清理文件系统的根目录",
+            )
+            .into(),
+        );
     }
     if key == root_key {
-        return Some("the scanned root cannot be removed".into());
+        return Some(
+            tr("the scanned root cannot be removed", "无法清理扫描根目录")
+                .into(),
+        );
     }
     if cfg!(windows)
         && let Some(name) = path.components().find_map(|part| match part {
@@ -434,8 +459,9 @@ fn refuse(
             _ => None,
         })
     {
-        return Some(format!(
+        return Some(tr_format!(
             "Windows would read {} as a different name, and remove that",
+            "Windows 会将 {} 解析成另一个名称，可能误删",
             name.display()
         ));
     }
@@ -444,13 +470,17 @@ fn refuse(
             .and_then(|home| home.id)
             .is_some_and(|id| identity(path, false) == Some(id))
     {
-        return Some("the home directory cannot be removed".into());
+        return Some(
+            tr("the home directory cannot be removed", "无法清理主目录").into(),
+        );
     }
     // On Linux `/home` is usually a mount point of its own and refused as
     // one; on macOS `/Users` is on the same volume as `/`, and removing it
     // would empty the home directory before failing on `/Users` itself.
     if home_key.is_some_and(|home| home.starts_with(&key)) {
-        return Some("it contains the home directory".into());
+        return Some(
+            tr("it contains the home directory", "此路径包含主目录").into(),
+        );
     }
     // Elevated through another account's credentials, home is that admin's,
     // and the user's own profile is just another folder; elevation opens
@@ -459,7 +489,10 @@ fn refuse(
     // Windows and not from home, whose parent could be anything. What is
     // inside a profile stays removable, as under one's own home.
     if profiles_key().is_some_and(|profiles| is_profile(path, &key, profiles)) {
-        return Some("a user profile cannot be removed".into());
+        return Some(
+            tr("a user profile cannot be removed", "无法清理用户配置文件夹")
+                .into(),
+        );
     }
     // The tree stores names for display as lossy UTF-8. A replacement
     // character may therefore refer to a different, valid sibling.
@@ -469,37 +502,49 @@ fn refuse(
             .to_str()
             .is_some_and(|name| name.contains('\u{fffd}'))
     }) {
-        return Some("a lossy filename cannot be removed safely".into());
+        return Some(
+            tr(
+                "a lossy filename cannot be removed safely",
+                "文件名转换后会丢失信息，无法安全清理",
+            )
+            .into(),
+        );
     }
     // By spelling too: the Data volume's root keeps its name as a key, while
     // everything under it is keyed as under `/`.
     if !key.starts_with(&root_key) && !path.starts_with(root) {
-        return Some("outside the scanned root".into());
+        return Some(
+            tr("outside the scanned root", "路径不在扫描根目录内").into(),
+        );
     }
     if let Some(system) = system_tree(&key, home_key)
         && !(system == "/run"
             && on_media(&key, mounts, media)
             && fs::canonicalize(path).is_ok_and(|real| real == path))
     {
-        return Some(format!(
-            "part of the system under {system}: {SYSTEM_TOOLS}"
+        let tools = system_tools();
+        return Some(tr_format!(
+            "part of the system under {system}: {tools}",
+            "位于受保护的系统路径 {system} 内：{tools}"
         ));
     }
     if let Some(system) = system_tree_below(&key) {
-        return Some(format!(
-            "it contains {system}, which is part of the system"
+        return Some(tr_format!(
+            "it contains {system}, which is part of the system",
+            "此路径包含受保护的系统路径 {system}"
         ));
     }
     if mounts.contains(&key) || is_mount_point(path) {
         return Some(
-            "a mount point: removing it would cross onto another filesystem"
+            tr("a mount point: removing it would cross onto another filesystem", "此路径为挂载点，清理会跨越文件系统")
                 .into(),
         );
     }
     if let Some(mount) = mount_below(&key, mounts) {
-        return Some(format!(
+        return Some(tr_format!(
             "{} is mounted inside it: removing it would reach into another \
              filesystem",
+            "{} 挂载在此路径内，清理会跨越文件系统",
             mount.display()
         ));
     }
@@ -561,9 +606,10 @@ fn linked(
         // The root resolved and this, inside it and still there, did not:
         // whether a link leads out can no longer be told, so it stays.
         Err(error) => {
-            return Some(format!(
+            return Some(tr_format!(
                 "its real location could not be read ({error}), so a link \
-                 leading out of the scanned root cannot be ruled out"
+                 leading out of the scanned root cannot be ruled out",
+                "无法读取实际路径（{error}），不能排除链接指向扫描根目录以外的位置"
             ));
         }
     };
@@ -571,8 +617,9 @@ fn linked(
     if let (Some(real_root), Ok(rest)) = (real_root, path.strip_prefix(root))
         && real != guard_key(&real_root.join(rest))
     {
-        return Some(format!(
+        return Some(tr_format!(
             "reached through a link: it is really {}",
+            "此路径经过链接，实际路径为 {}",
             real.display()
         ));
     }
@@ -580,7 +627,9 @@ fn linked(
         .and_then(|home| home.real.as_ref())
         .is_some_and(|home| home.starts_with(&real))
     {
-        return Some("it contains the home directory".into());
+        return Some(
+            tr("it contains the home directory", "此路径包含主目录").into(),
+        );
     }
     None
 }
@@ -915,31 +964,45 @@ impl TrashBackend {
         }
     }
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::MacOs => "the Trash",
+            Self::MacOs => tr("the Trash", "macOS 回收站"),
             Self::TrashPut => "trash-put",
             Self::Gio => "gio trash",
-            Self::XdgHome => "XDG trash",
-            Self::RecycleBin => "the Recycle Bin",
-            Self::Unavailable => "no trash tool found",
+            Self::XdgHome => tr("XDG trash", "XDG 回收站"),
+            Self::RecycleBin => tr("the Recycle Bin", "Windows 回收站"),
+            Self::Unavailable => {
+                tr("no trash tool found", "未找到可用的回收站工具")
+            }
         }
     }
 
-    pub const fn detail(self) -> &'static str {
+    pub fn detail(self) -> &'static str {
         match self {
-            Self::MacOs => "the same Trash as Finder, on the item's own disk",
-            Self::TrashPut => {
-                "uses trash-cli, the same trash as your file manager"
-            }
-            Self::Gio => "uses GLib, the same trash as your file manager",
-            Self::XdgHome => {
-                "moves into ~/.local/share/Trash on the same volume"
-            }
-            Self::RecycleBin => "the same Recycle Bin as File Explorer",
-            Self::Unavailable => {
-                "install trash-cli or keep deleting permanently"
-            }
+            Self::MacOs => tr(
+                "the same Trash as Finder, on the item's own disk",
+                "与访达使用相同的废纸篓，位于项目所属磁盘",
+            ),
+            Self::TrashPut => tr(
+                "uses trash-cli, the same trash as your file manager",
+                "使用 trash-cli，与文件管理器使用相同的回收站",
+            ),
+            Self::Gio => tr(
+                "uses GLib, the same trash as your file manager",
+                "使用 GLib，与文件管理器使用相同的回收站",
+            ),
+            Self::XdgHome => tr(
+                "moves into ~/.local/share/Trash on the same volume",
+                "移至同一卷中的 ~/.local/share/Trash",
+            ),
+            Self::RecycleBin => tr(
+                "the same Recycle Bin as File Explorer",
+                "与文件资源管理器使用相同的回收站",
+            ),
+            Self::Unavailable => tr(
+                "install trash-cli or keep deleting permanently",
+                "请安装 trash-cli，或选择永久删除",
+            ),
         }
     }
 }
@@ -1058,8 +1121,9 @@ pub fn spawn(plan: Plan, mode: RemovalMode) -> RemovalHandle {
         let _ = sender.send(RemovalEvent::Item {
             path: PathBuf::new(),
             bytes: 0,
-            outcome: Err(format!(
-                "could not start the removal worker: {error}"
+            outcome: Err(tr_format!(
+                "could not start the removal worker: {error}",
+                "无法启动清理线程：{error}"
             )),
         });
     }
@@ -1164,12 +1228,19 @@ fn run(
 /// mount-point rules of [`refuse`], asked again at removal time.
 fn mounted(path: &Path, mounts: &[PathBuf]) -> Option<String> {
     if is_mount_point(path) {
-        return Some("it became a mount point since it was marked".into());
+        return Some(
+            tr(
+                "it became a mount point since it was marked",
+                "此路径在标记后变成了挂载点",
+            )
+            .into(),
+        );
     }
     mount_below(&guard_key(path), mounts).map(|mount| {
-        format!(
+        tr_format!(
             "{} is mounted inside it: removing it would reach into another \
              filesystem",
+            "{} 挂载在此路径内，清理会跨越文件系统",
             mount.display()
         )
     })
@@ -1222,8 +1293,9 @@ fn open_parent<'a>(
     use rustix::io::Errno;
 
     let not_marked = || {
-        io::Error::other(format!(
+        io::Error::other(tr_format!(
             "{} is not an absolute, normalized path",
+            "{} 不是规范化的绝对路径",
             path.display()
         ))
     };
@@ -1232,8 +1304,9 @@ fn open_parent<'a>(
         .parent()
         .and_then(|parent| parent.strip_prefix(root).ok())
         .ok_or_else(|| {
-            io::Error::other(format!(
+            io::Error::other(tr_format!(
                 "{} is not inside the scanned root {}",
+                "{} 不在扫描根目录 {} 内",
                 path.display(),
                 root.display()
             ))
@@ -1243,9 +1316,9 @@ fn open_parent<'a>(
         match component {
             Component::Normal(part) => {
                 dir = open_step(&dir, part).map_err(|error| match error {
-                    Errno::LOOP | Errno::NOTDIR => io::Error::other(format!(
+                    Errno::LOOP | Errno::NOTDIR => io::Error::other(tr_format!(
                         "{} changed since the scan: {} is no longer a \
-                         directory, so nothing was removed",
+                         directory, so nothing was removed", "扫描后 {} 发生了变化：{} 已不再是目录，未清理任何项目",
                         path.display(),
                         part.display()
                     )),
@@ -1410,9 +1483,10 @@ fn remove_contents(
         // Only directories need their path, for the message below.
         let child_path = path.join(OsStr::from_bytes(name.to_bytes()));
         if !top.contains(&Volume::of(&child)?) {
-            return Err(io::Error::other(format!(
+            return Err(io::Error::other(tr_format!(
                 "stopped at {}: another filesystem is mounted there, and \
                  nothing on it was touched",
+                "在 {} 处停止：此处挂载了其他文件系统，其中的内容均未处理",
                 child_path.display()
             )));
         }
@@ -1442,9 +1516,10 @@ pub fn move_to_trash(path: &Path, backend: TrashBackend) -> io::Result<()> {
         TrashBackend::XdgHome => trash_via_xdg(path),
         TrashBackend::MacOs => trash_via_macos(path),
         TrashBackend::RecycleBin => recycle(path),
-        TrashBackend::Unavailable => Err(io::Error::other(
+        TrashBackend::Unavailable => Err(io::Error::other(tr(
             "no trash tool is installed; use permanent deletion instead",
-        )),
+            "未安装回收站工具。如需继续，请选择永久删除",
+        ))),
     }
 }
 
@@ -1459,26 +1534,30 @@ fn trash_via_macos(path: &Path) -> io::Result<()> {
     use trash::macos::{DeleteMethod, TrashContextExtMacos as _};
 
     if path.to_str().is_none() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "the name is not UTF-8, which the Trash cannot take; \
              use permanent deletion",
-        ));
+            "文件名不是 UTF-8，无法移到废纸篓。如需继续，请选择永久删除",
+        )));
     }
     let mut context = trash::TrashContext::default();
     // Finder's method asks for permission to control Finder and plays a
     // sound per call; NSFileManager does neither.
     context.set_delete_method(DeleteMethod::NsFileManager);
     context.delete(path).map_err(|error| {
-        io::Error::other(format!(
+        io::Error::other(tr_format!(
             "could not move to the Trash ({error}); network and read-only \
-             disks have none, so use permanent deletion there"
+             disks have none, so use permanent deletion there", "无法移到废纸篓（{error}）。网络磁盘及只读磁盘没有废纸篓，如需继续，请选择永久删除"
         ))
     })
 }
 
 #[cfg(not(target_os = "macos"))]
 fn trash_via_macos(_path: &Path) -> io::Result<()> {
-    Err(io::Error::other("the macOS Trash only exists on macOS"))
+    Err(io::Error::other(tr(
+        "the macOS Trash only exists on macOS",
+        "只有 macOS 支持访达废纸篓",
+    )))
 }
 
 /// Hand `path` to the Recycle Bin. `trash` asks the shell to warn before it
@@ -1491,7 +1570,10 @@ fn recycle(path: &Path) -> io::Result<()> {
 
 #[cfg(not(windows))]
 fn recycle(_path: &Path) -> io::Result<()> {
-    Err(io::Error::other("the Recycle Bin is only on Windows"))
+    Err(io::Error::other(tr(
+        "the Recycle Bin is only on Windows",
+        "只有 Windows 支持 Windows 回收站",
+    )))
 }
 
 /// Run one trash tool on one path.
@@ -1509,8 +1591,9 @@ fn run_tool(program: &Path, arguments: &[&str], path: &Path) -> io::Result<()> {
         Ok(())
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        Err(io::Error::other(format!(
+        Err(io::Error::other(tr_format!(
             "{} failed: {}",
+            "{} 执行失败：{}",
             program.display(),
             stderr.trim()
         )))
@@ -1524,7 +1607,10 @@ fn run_tool(program: &Path, arguments: &[&str], path: &Path) -> io::Result<()> {
 /// copying a file into a trash directory on another filesystem.
 fn trash_via_xdg(path: &Path) -> io::Result<()> {
     let trash = home_trash_dir().ok_or_else(|| {
-        io::Error::other("neither XDG_DATA_HOME nor HOME is set")
+        io::Error::other(tr(
+            "neither XDG_DATA_HOME nor HOME is set",
+            "没有设置 XDG_DATA_HOME 或 HOME",
+        ))
     })?;
     trash_into(path, &trash)
 }
@@ -1542,15 +1628,19 @@ pub fn trash_into(path: &Path, trash: &Path) -> io::Result<()> {
     let source = fs::symlink_metadata(path)?;
     let trash_meta = fs::metadata(&files)?;
     if source.dev() != trash_meta.dev() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "on a different filesystem than the trash; use permanent deletion",
-        ));
+            "项目与回收站位于不同的文件系统。如需继续，请选择永久删除",
+        )));
     }
 
     let name = path
         .file_name()
         .ok_or_else(|| {
-            io::Error::other("refusing to trash a path without a name")
+            io::Error::other(tr(
+                "refusing to trash a path without a name",
+                "无法将没有名称的路径移到回收站",
+            ))
         })?
         .to_string_lossy()
         .into_owned();
@@ -1573,9 +1663,10 @@ pub fn trash_into(path: &Path, trash: &Path) -> io::Result<()> {
 
 #[cfg(not(unix))]
 pub fn trash_into(_path: &Path, _trash: &Path) -> io::Result<()> {
-    Err(io::Error::other(
+    Err(io::Error::other(tr(
         "the XDG trash is only implemented on Unix",
-    ))
+        "只有 Unix 支持 XDG 回收站",
+    )))
 }
 
 /// `name`, or `name.1`, `name.2`, … until the name is free in `dir`.
@@ -1873,9 +1964,9 @@ mod tests {
         assert!(plan.is_empty());
         assert_eq!(plan.blocked.len(), targets.len());
         assert!(
-            plan.blocked
-                .iter()
-                .any(|blocked| blocked.reason.contains("home directory"))
+            plan.blocked.iter().any(|blocked| blocked
+                .reason
+                .contains(tr("home directory", "主目录")))
                 || home.is_none()
         );
     }
@@ -1889,7 +1980,9 @@ mod tests {
         let reason =
             refuse(Path::new("/home"), Path::new("/"), Some(&home), &[], &[]);
         assert!(
-            reason.is_some_and(|reason| reason.contains("home directory")),
+            reason.is_some_and(
+                |reason| reason.contains(tr("home directory", "主目录"))
+            ),
             "the home directory is inside it"
         );
         assert_eq!(
@@ -1949,7 +2042,11 @@ mod tests {
             plan.is_empty(),
             "lossy scanned path must not authorize U+FFFD sibling removal"
         );
-        assert!(plan.blocked[0].reason.contains("lossy filename"));
+        assert!(
+            plan.blocked[0]
+                .reason
+                .contains(tr("lossy filename", "文件名转换后会丢失信息"))
+        );
         assert_eq!(
             fs::read(&sibling).expect("sibling survives"),
             b"literal replacement character"
@@ -2016,7 +2113,11 @@ mod tests {
         let plan = plan(&[target(&scanned_path, 9)], temp.path());
         assert!(plan.is_empty());
         assert_eq!(plan.blocked.len(), 1);
-        assert!(plan.blocked[0].reason.contains("lossy filename"));
+        assert!(
+            plan.blocked[0]
+                .reason
+                .contains(tr("lossy filename", "文件名转换后会丢失信息"))
+        );
         let (sender, _events) = mpsc::channel();
         run(
             &plan,
@@ -2092,7 +2193,10 @@ mod tests {
         let temp = tree();
         let plan = plan(&[target(Path::new("/etc/passwd"), 1)], temp.path());
         assert!(plan.is_empty());
-        assert_eq!(plan.blocked[0].reason, "outside the scanned root");
+        assert_eq!(
+            plan.blocked[0].reason,
+            tr("outside the scanned root", "路径不在扫描根目录内")
+        );
     }
 
     #[test]
@@ -2142,7 +2246,7 @@ mod tests {
             &[],
         )
         .expect("refused");
-        assert!(reason.contains("home directory"), "{reason}");
+        assert!(reason.contains(tr("home directory", "主目录")), "{reason}");
         assert!(
             refuse(
                 Path::new("/Users/tobi/src"),
@@ -2202,7 +2306,10 @@ mod tests {
         );
         let reason =
             refuse(&root.join("a"), root, None, &mounts, &[]).expect("refused");
-        assert!(reason.contains("mounted inside"), "{reason}");
+        assert!(
+            reason.contains(tr("mounted inside", "挂载在此路径内")),
+            "{reason}"
+        );
         assert_eq!(
             refuse(&root.join("a/one.bin"), root, None, &mounts, &[]),
             None
@@ -2400,7 +2507,10 @@ mod tests {
 
         let error =
             remove_permanently(&marked, temp.path()).expect_err("refused");
-        assert!(error.to_string().contains("changed since"), "{error}");
+        assert!(
+            error.to_string().contains(tr("changed since", "扫描后")),
+            "{error}"
+        );
         assert!(keep.path().join("x/precious.bin").exists());
     }
 
@@ -2417,7 +2527,9 @@ mod tests {
         );
         assert!(plan.is_empty());
         assert!(
-            plan.blocked[0].reason.contains("through a link"),
+            plan.blocked[0]
+                .reason
+                .contains(tr("through a link", "此路径经过链接")),
             "{}",
             plan.blocked[0].reason
         );
@@ -2451,7 +2563,10 @@ mod tests {
             thread::sleep(std::time::Duration::from_millis(1));
         }
         let error = outcome.expect("an item").expect_err("refused");
-        assert!(error.contains("through a link"), "{error}");
+        assert!(
+            error.contains(tr("through a link", "此路径经过链接")),
+            "{error}"
+        );
         assert!(keep.path().join("x/precious.bin").exists());
     }
 
@@ -2468,7 +2583,7 @@ mod tests {
         let reason =
             linked(&root.join("data"), &root, Some(&root), Some(&home))
                 .expect("refused");
-        assert!(reason.contains("home directory"), "{reason}");
+        assert!(reason.contains(tr("home directory", "主目录")), "{reason}");
         assert_eq!(
             linked(&root.join("other"), &root, Some(&root), Some(&home)),
             None
@@ -2516,7 +2631,10 @@ mod tests {
         let root = temp.path();
         let mounts = vec![guard_key(&root.join("a/b"))];
         let reason = mounted(&root.join("a"), &mounts).expect("caught");
-        assert!(reason.contains("mounted inside"), "{reason}");
+        assert!(
+            reason.contains(tr("mounted inside", "挂载在此路径内")),
+            "{reason}"
+        );
         assert_eq!(mounted(&root.join("other"), &mounts), None);
     }
 
@@ -2795,7 +2913,9 @@ mod tests {
             .expect("profiles folder")
             .join("Public");
         let reason = refuse(&public, &system_drive(), None, &[], &[]);
-        assert!(reason.is_some_and(|reason| reason.contains("profile")));
+        assert!(reason.is_some_and(|reason| {
+            reason.contains(tr("profile", "用户配置文件夹"))
+        }));
     }
 
     #[test]

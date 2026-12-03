@@ -11,12 +11,14 @@ use std::sync::{Arc, Mutex, mpsc};
 
 use serde::{Deserialize, Serialize};
 
+use crate::locale::tr;
 use crate::path_style::PathStyle;
 use crate::remote_progress::{INTERVAL, Progress, Shared, Stage, stage};
 use crate::scan::ScanOptions;
 #[cfg(not(unix))]
 use crate::scan::scan;
 use crate::space::{SpaceInfo, space_info, volume_root_for};
+use crate::tr_format;
 use crate::tree::{Node, NodeKind, aggregate};
 use std::time::Instant;
 
@@ -36,9 +38,10 @@ pub fn is_remote_absolute(path: &Path) -> bool {
 /// host's `C:\` paths would be joined wrongly, so refuse it by name.
 fn check_platform(platform: &str) -> io::Result<()> {
     if platform == "windows" {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "SSH hosts must run Unix; Windows hosts are not supported",
-        ));
+            "SSH 远程主机必须运行 Unix 系统，目前无法扫描 Windows 主机",
+        )));
     }
     Ok(())
 }
@@ -1229,7 +1232,10 @@ pub fn validate_host(host: &str) -> io::Result<()> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "@._-:[]".contains(c))
     {
-        return Err(io::Error::other("invalid SSH destination"));
+        return Err(io::Error::other(tr(
+            "invalid SSH destination",
+            "SSH 目标无效",
+        )));
     }
     Ok(())
 }
@@ -1282,17 +1288,28 @@ fn ssh_error(host: &str, details: &str, fallback: &io::Error) -> io::Error {
     let hint = if reason.contains("Permission denied")
         || reason.contains("Authentication failed")
     {
-        format!(
+        tr_format!(
             "Run ssh {host} in a terminal to verify your credentials. \
              When starting disktree from a terminal, SSH can ask for a \
-             password there; GUI launches need an agent or SSH askpass."
+             password there; GUI launches need an agent or SSH askpass.",
+            "请在终端中运行 ssh {host} 验证凭据。在终端中启动 disktree 时可通过终端输入 SSH 密码。直接启动图形界面时需要 SSH 代理或 SSH askpass。"
         )
     } else if reason.contains("Host key verification failed") {
-        format!("Run ssh {host} in a terminal and verify its host key first.")
+        tr_format!(
+            "Run ssh {host} in a terminal and verify its host key first.",
+            "请先在终端中运行 ssh {host} 并核对主机密钥。"
+        )
     } else if let Some(cmd) = install_cli_command(&reason) {
-        format!("Install disktree-cli on {host}:\n{cmd}")
+        tr_format!(
+            "Install disktree-cli on {host}:\n{cmd}",
+            "请在 {host} 上安装 disktree-cli。\n{cmd}"
+        )
     } else {
-        "No incomplete scan is shown. Retry, or choose another root.".into()
+        tr(
+            "No incomplete scan is shown. Retry, or choose another root.",
+            "扫描未完成。请重试或选择其他扫描起点。",
+        )
+        .into()
     };
     io::Error::other(format!("SSH {host}: {reason}\n\n{hint}"))
 }
@@ -1742,9 +1759,15 @@ mod tests {
         )
         .to_string();
         assert!(error.contains("Permission denied"), "{error}");
-        assert!(error.contains("verify your credentials"), "{error}");
+        assert!(
+            error.contains(tr("verify your credentials", "验证凭据")),
+            "{error}"
+        );
         assert!(!error.contains("truncated"), "{error}");
-        assert!(!error.contains("install disktree-cli"), "{error}");
+        assert!(
+            !error.contains(tr("install disktree-cli", "安装 disktree-cli")),
+            "{error}"
+        );
     }
 
     #[cfg(unix)]
@@ -1756,7 +1779,13 @@ mod tests {
         )
         .to_string();
         assert!(error.contains("not installed"), "{error}");
-        assert!(error.contains("Install disktree-cli on dev"), "{error}");
+        assert!(
+            error.contains(tr(
+                "Install disktree-cli on dev",
+                "在 dev 上安装 disktree-cli"
+            )),
+            "{error}"
+        );
         assert!(
             error
                 .contains("releases/latest/download/disktree-cli-linux-x86_64"),
@@ -2152,7 +2181,10 @@ mod tests {
         let error = read_snapshot(&mut unix_stream("windows").as_slice())
             .unwrap_err()
             .to_string();
-        assert!(error.contains("Windows hosts"), "{error}");
+        assert!(
+            error.contains(tr("Windows hosts", "Windows 主机")),
+            "{error}"
+        );
         for value in [
             serde_json::json!({"version":1,"home":null,"platform":"windows","identity":null,"volumes":[]}),
             serde_json::json!({"version":1,"home":"C:\\Users\\x","platform":"linux","identity":null,"volumes":[]}),

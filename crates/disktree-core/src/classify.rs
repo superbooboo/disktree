@@ -15,6 +15,7 @@ use std::borrow::Cow;
 
 use rayon::prelude::*;
 
+use crate::locale::tr;
 use crate::tree::Node;
 
 /// A kind of data, for colour.
@@ -54,17 +55,17 @@ impl Category {
         Self::Cache,
     ];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Code => "Code",
-            Self::AgentScratch => "Agent scratch",
-            Self::Toolchain => "Toolchains",
-            Self::Synced => "Synced",
-            Self::Git => "Git",
-            Self::Media => "Media",
-            Self::Documents => "Documents",
-            Self::Cache => "Cache",
-            Self::Other => "Other",
+            Self::Code => tr("Code", "代码"),
+            Self::AgentScratch => tr("Agent scratch", "AI 助手临时文件"),
+            Self::Toolchain => tr("Toolchains", "工具链"),
+            Self::Synced => tr("Synced", "同步目录"),
+            Self::Git => tr("Git", "Git"),
+            Self::Media => tr("Media", "媒体"),
+            Self::Documents => tr("Documents", "文档"),
+            Self::Cache => tr("Cache", "缓存"),
+            Self::Other => tr("Other", "其他"),
         }
     }
 }
@@ -94,17 +95,17 @@ pub enum Reclaim {
 
 impl Reclaim {
     /// The reason, as the "Worth a look" list says it.
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Regenerable => "regenerable",
-            Self::SyncHistory => "sync history",
-            Self::PackageStore => "package store",
-            Self::BuildOutput => "build output",
-            Self::Reinstallable => "reinstallable",
-            Self::SandboxLayers => "sandbox layers",
-            Self::Snapshots => "snapshots",
-            Self::Trash => "trash",
-            Self::Temporary => "temporary",
+            Self::Regenerable => tr("regenerable", "可重新生成"),
+            Self::SyncHistory => tr("sync history", "同步历史"),
+            Self::PackageStore => tr("package store", "软件包存储"),
+            Self::BuildOutput => tr("build output", "构建产物"),
+            Self::Reinstallable => tr("reinstallable", "可重新安装"),
+            Self::SandboxLayers => tr("sandbox layers", "沙箱层"),
+            Self::Snapshots => tr("snapshots", "快照"),
+            Self::Trash => tr("trash", "回收站"),
+            Self::Temporary => tr("temporary", "临时文件"),
         }
     }
 }

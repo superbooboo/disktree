@@ -124,6 +124,14 @@ pub fn bundle(args: &[String]) -> Result<(), String> {
             .arg(contents.join("Info.plist")),
     )?;
 
+    let chinese = resources.join("zh-Hans.lproj");
+    fs::create_dir_all(&chinese)
+        .map_err(|err| format!("cannot create {}: {err}", chinese.display()))?;
+    copy(
+        &root.join("packaging/macos/zh-Hans.lproj/InfoPlist.strings"),
+        &chinese.join("InfoPlist.strings"),
+    )?;
+
     icon(
         &root.join("packaging/macos/AppIcon.svg"),
         &out,

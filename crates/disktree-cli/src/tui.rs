@@ -2,6 +2,8 @@
 //! freshness badges (`fresh` / `stale` / `updating`), and click/enter
 //! priority-interruptible revalidation.
 
+use disktree_core::locale::tr;
+use disktree_core::tr_format;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -51,12 +53,12 @@ impl SortBy {
         }
     }
 
-    const fn label(self) -> &'static str {
+    fn label(self) -> &'static str {
         match self {
-            Self::Size => "size",
-            Self::Files => "files",
-            Self::Modified => "mtime",
-            Self::Name => "name",
+            Self::Size => tr("size", "大小"),
+            Self::Files => tr("files", "文件数"),
+            Self::Modified => tr("mtime", "修改时间"),
+            Self::Name => tr("name", "名称"),
         }
     }
 }
@@ -180,8 +182,11 @@ impl App {
                 } else {
                     self.arena = Some((*sub).clone());
                 }
-                self.status_message =
-                    Some(format!("Refreshed {}", path.display()));
+                self.status_message = Some(tr_format!(
+                    "Refreshed {}",
+                    "已刷新 {}",
+                    path.display()
+                ));
             }
             ScanEvent::Progress { stats, active_path } => {
                 self.stats = stats;
@@ -192,7 +197,8 @@ impl App {
                 self.fallback_reason = Some(reason);
             }
             ScanEvent::Error { message } => {
-                self.status_message = Some(format!("Error: {message}"));
+                self.status_message =
+                    Some(tr_format!("Error: {message}", "错误：{message}"));
             }
             ScanEvent::Finished => {
                 self.revalidating = false;
@@ -419,9 +425,17 @@ impl App {
                     arena.sort_children(self.options.byte_metric());
                 }
                 self.status_message = Some(if self.options.apparent_size {
-                    "Showing apparent size (zero rescan)".to_owned()
+                    tr(
+                        "Showing apparent size (zero rescan)",
+                        "已切换到逻辑大小（无需重扫）",
+                    )
+                    .to_owned()
                 } else {
-                    "Showing allocated disk blocks (zero rescan)".to_owned()
+                    tr(
+                        "Showing allocated disk blocks (zero rescan)",
+                        "已切换到实际占用（无需重扫）",
+                    )
+                    .to_owned()
                 });
             }
             KeyCode::Char('H') => {
@@ -435,15 +449,18 @@ impl App {
                 }
                 self.clamp_selection();
                 self.status_message = Some(if self.options.include_hidden {
-                    "Showing hidden entries".to_owned()
+                    tr("Showing hidden entries", "显示隐藏项").to_owned()
                 } else {
-                    "Hiding dotfiles".to_owned()
+                    tr("Hiding dotfiles", "隐藏以点开头的项目").to_owned()
                 });
             }
             KeyCode::Char('s') => {
                 self.sort_by = self.sort_by.next();
-                self.status_message =
-                    Some(format!("Sorted by {}", self.sort_by.label()));
+                self.status_message = Some(tr_format!(
+                    "Sorted by {}",
+                    "按{}排序",
+                    self.sort_by.label()
+                ));
             }
             KeyCode::Char('/') => {
                 self.mode = InputMode::Filter;
@@ -462,7 +479,11 @@ impl App {
             KeyCode::Char('e') => {
                 if self.marks.is_empty() {
                     self.status_message = Some(
-                        "No paths marked (press Space to mark)".to_owned(),
+                        tr(
+                            "No paths marked (press Space to mark)",
+                            "暂无标记项（按空格标记）",
+                        )
+                        .to_owned(),
                     );
                 } else {
                     self.exit = Some(ExitAction::ExportMarked);
@@ -479,14 +500,20 @@ impl App {
                     self.current_path.clone()
                 };
                 self.updating_paths.insert(target.clone());
-                self.status_message =
-                    Some(format!("Prioritizing refresh: {}", target.display()));
+                self.status_message = Some(tr_format!(
+                    "Prioritizing refresh: {}",
+                    "优先刷新：{}",
+                    target.display()
+                ));
                 return Some(target);
             }
             KeyCode::Char('R') => {
                 let target = self.root_path.clone();
                 self.updating_paths.insert(target.clone());
-                self.status_message = Some("Refreshing full root…".to_owned());
+                self.status_message = Some(
+                    tr("Refreshing full root…", "正在重新扫描根目录…")
+                        .to_owned(),
+                );
                 return Some(target);
             }
             _ => {}
@@ -522,54 +549,72 @@ impl App {
             ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"][self.tick % 10];
 
         let (badge_text, badge_color) = if !self.updating_paths.is_empty() {
-            (format!("{spinner} UPDATING"), Color::Cyan)
+            (
+                tr_format!("{spinner} UPDATING", "{spinner} 更新中"),
+                Color::Cyan,
+            )
         } else if self.revalidating {
             match &self.freshness {
                 Some(Freshness::Stale { newest_at, .. }) => (
-                    format!(
+                    tr_format!(
                         "{spinner} STALE ({}) · REVALIDATING",
+                        "{spinner} 缓存已过期（{}）· 正在重新验证",
                         human_age(now.saturating_sub(*newest_at))
                     ),
                     Color::Yellow,
                 ),
-                Some(Freshness::Partial { .. }) => {
-                    (format!("{spinner} PARTIAL · SCANNING"), Color::Yellow)
-                }
-                _ => (format!("{spinner} SCANNING"), Color::Cyan),
+                Some(Freshness::Partial { .. }) => (
+                    tr_format!(
+                        "{spinner} PARTIAL · SCANNING",
+                        "{spinner} 部分结果 · 正在扫描"
+                    ),
+                    Color::Yellow,
+                ),
+                _ => (
+                    tr_format!("{spinner} SCANNING", "{spinner} 扫描中"),
+                    Color::Cyan,
+                ),
             }
         } else {
             match &self.freshness {
                 Some(Freshness::Fresh { .. }) => {
-                    ("FRESH".to_owned(), Color::Green)
+                    (tr("FRESH", "最新缓存").to_owned(), Color::Green)
                 }
                 Some(Freshness::Live { .. }) => {
-                    ("LIVE".to_owned(), Color::Green)
+                    (tr("LIVE", "实时结果").to_owned(), Color::Green)
                 }
                 Some(Freshness::Stale { newest_at, .. }) => (
-                    format!(
+                    tr_format!(
                         "STALE · {}",
+                        "过期 · {}",
                         human_age(now.saturating_sub(*newest_at))
                     ),
                     Color::Yellow,
                 ),
-                _ => ("READY".to_owned(), Color::DarkGray),
+                _ => (tr("READY", "就绪").to_owned(), Color::DarkGray),
             }
         };
 
         let storage_label = match (&self.storage_mode, &self.fallback_reason) {
-            (ActiveStorageMode::Persistent, _) => "db".to_owned(),
-            (ActiveStorageMode::TempDb, _) => "temp-db".to_owned(),
-            (ActiveStorageMode::InMemory, Some(reason)) => {
-                format!("in-memory ({reason:?})")
+            (ActiveStorageMode::Persistent, _) => tr("db", "数据库").to_owned(),
+            (ActiveStorageMode::TempDb, _) => {
+                tr("temp-db", "临时数据库").to_owned()
             }
-            (ActiveStorageMode::InMemory, None) => "in-memory".to_owned(),
-            (ActiveStorageMode::Streaming, _) => "stream".to_owned(),
+            (ActiveStorageMode::InMemory, Some(reason)) => {
+                tr_format!("in-memory ({reason:?})", "内存（{reason:?}）")
+            }
+            (ActiveStorageMode::InMemory, None) => {
+                tr("in-memory", "内存").to_owned()
+            }
+            (ActiveStorageMode::Streaming, _) => {
+                tr("stream", "流式扫描").to_owned()
+            }
         };
 
         let mode_label = if self.options.apparent_size {
-            "apparent"
+            tr("apparent", "逻辑大小")
         } else {
-            "blocks"
+            tr("blocks", "实际占用")
         };
 
         let title = Line::from(vec![
@@ -594,8 +639,9 @@ impl App {
             ),
             Span::raw("  "),
             Span::styled(
-                format!(
+                tr_format!(
                     "{mode_label} · sort:{} · {storage_label}",
+                    "{mode_label} · 排序：{} · {storage_label}",
                     self.sort_by.label()
                 ),
                 Style::default().fg(Color::DarkGray),
@@ -611,15 +657,16 @@ impl App {
             } else {
                 node.allocated_bytes
             };
-            format!(
+            tr_format!(
                 " {} · {} files · {} dirs · {} marked",
+                " {} · {} 个文件 · {} 个目录 · 已标记 {} 项",
                 human_bytes(bytes),
                 node.files,
                 node.dirs,
                 self.marks.len()
             )
         } else {
-            " Scanning filesystem…".to_owned()
+            tr(" Scanning filesystem…", " 正在扫描文件系统…").to_owned()
         };
 
         let header = Paragraph::new(current_summary)
@@ -630,8 +677,9 @@ impl App {
     fn draw_space_bar(&self, frame: &mut Frame<'_>, area: Rect) {
         if let Some(space) = self.space {
             let ratio = f64::from(space.used_fraction()).clamp(0.0, 1.0);
-            let label = format!(
+            let label = tr_format!(
                 "Volume: {} used / {} total ({} available)",
+                "存储卷：已用 {} / 共 {}（可用 {}）",
                 human_bytes(space.used()),
                 human_bytes(space.total),
                 human_bytes(space.available),
@@ -654,9 +702,9 @@ impl App {
     fn draw_table(&self, frame: &mut Frame<'_>, area: Rect) {
         let Some(arena) = &self.arena else {
             let placeholder = Paragraph::new(
-                "Scanning… (subsequent runs within 15m load from cache in milliseconds)",
+                tr("Scanning… (subsequent runs within 15m load from cache in milliseconds)", "正在扫描…（15 分钟内再次运行可快速读取缓存）"),
             )
-            .block(Block::default().borders(Borders::ALL).title("Entries"));
+            .block(Block::default().borders(Borders::ALL).title(tr("Entries", "项目")));
             frame.render_widget(placeholder, area);
             return;
         };
@@ -685,25 +733,28 @@ impl App {
                 let (status_str, status_color) = if !node.is_dir() {
                     (String::new(), Color::DarkGray)
                 } else if self.updating_paths.contains(&path) {
-                    ("updating…".to_owned(), Color::Cyan)
+                    (tr("updating…", "正在更新…").to_owned(), Color::Cyan)
                 } else {
                     match node.status() {
                         SubtreeStatus::Fresh { .. } => {
-                            ("fresh".to_owned(), Color::Green)
+                            (tr("fresh", "最新").to_owned(), Color::Green)
                         }
                         SubtreeStatus::Stale { scanned_at } => (
-                            format!(
+                            tr_format!(
                                 "stale {}",
+                                "过期 {}",
                                 human_age(now.saturating_sub(scanned_at))
                             ),
                             Color::Yellow,
                         ),
-                        SubtreeStatus::Updating { .. } => {
-                            ("updating…".to_owned(), Color::Cyan)
-                        }
-                        SubtreeStatus::Unscanned => {
-                            ("unscanned".to_owned(), Color::DarkGray)
-                        }
+                        SubtreeStatus::Updating { .. } => (
+                            tr("updating…", "正在更新…").to_owned(),
+                            Color::Cyan,
+                        ),
+                        SubtreeStatus::Unscanned => (
+                            tr("unscanned", "未扫描").to_owned(),
+                            Color::DarkGray,
+                        ),
                     }
                 };
 
@@ -712,7 +763,7 @@ impl App {
                     display_name.push('/');
                 }
                 if node.read_error() {
-                    display_name.push_str(" [unreadable]");
+                    display_name.push_str(tr(" [unreadable]", " [无法读取]"));
                 }
 
                 let name_style = if node.read_error() {
@@ -749,12 +800,12 @@ impl App {
 
         let header = Row::new(vec![
             " ",
-            "Size",
-            "Share",
-            "Usage",
-            "Files",
-            "Freshness",
-            "Name",
+            tr("Size", "大小"),
+            tr("Share", "占比"),
+            tr("Usage", "占用"),
+            tr("Files", "文件数"),
+            tr("Freshness", "缓存状态"),
+            tr("Name", "名称"),
         ])
         .style(
             Style::default()
@@ -763,11 +814,15 @@ impl App {
         );
 
         let title = if self.mode == InputMode::Filter {
-            format!("Filter: {}_", self.filter_text)
+            tr_format!("Filter: {}_", "筛选：{}_", self.filter_text)
         } else if !self.filter_text.is_empty() {
-            format!("Entries (filter: {})", self.filter_text)
+            tr_format!(
+                "Entries (filter: {})",
+                "项目（筛选：{}）",
+                self.filter_text
+            )
         } else {
-            format!("Entries ({})", kids.len())
+            tr_format!("Entries ({})", "项目（{}）", kids.len())
         };
 
         let table = Table::new(
@@ -801,8 +856,9 @@ impl App {
         let line1 = if let Some(active) = &self.active_scan_path {
             Line::from(vec![
                 Span::styled(
-                    format!(
+                    tr_format!(
                         "walked:{} skipped:{} err:{} ",
+                        "已读：{} 跳过：{} 错误：{} ",
                         self.stats.walked_dirs,
                         self.stats.skipped_fresh_dirs,
                         self.stats.errors,
@@ -821,8 +877,9 @@ impl App {
             ))
         } else {
             Line::from(Span::styled(
-                format!(
+                tr_format!(
                     "walked:{} skipped-fresh:{} ({} ms)",
+                    "已读：{} 使用缓存：{}（{} 毫秒）",
                     self.stats.walked_dirs,
                     self.stats.skipped_fresh_dirs,
                     self.stats.duration_ms
@@ -832,7 +889,10 @@ impl App {
         };
 
         let line2 = Line::from(Span::styled(
-            "j/k move · Enter/l open · h/Bksp up · r refresh · R full · a apparent · H hidden · s sort · / filter · Space mark · e export · ? help · q quit",
+            tr(
+                "j/k move · Enter/l open · h/Bksp up · r refresh · R full · a apparent · H hidden · s sort · / filter · Space mark · e export · ? help · q quit",
+                "j/k 移动 · Enter 打开 · h 返回 · r 刷新 · / 筛选 · 空格标记 · ? 帮助 · q 退出",
+            ),
             Style::default().fg(Color::DarkGray),
         ));
 
@@ -851,23 +911,59 @@ fn draw_help_overlay(frame: &mut Frame<'_>, area: Rect) {
     };
     frame.render_widget(Clear, rect);
     let help = Paragraph::new(vec![
-        Line::from("  j / k / Up / Down    Move selection"),
-        Line::from("  Enter / l / Right    Descend (prioritizes stale dir)"),
-        Line::from("  Backspace / h / Left Ascend to parent directory"),
-        Line::from("  r                    Immediate priority refresh of dir"),
-        Line::from("  R                    Force full refresh of root"),
-        Line::from("  a                    Toggle apparent vs allocated bytes"),
-        Line::from("  H                    Toggle hidden dotfiles"),
-        Line::from("  s                    Cycle sort (size/files/mtime/name)"),
-        Line::from("  /                    Filter current directory"),
-        Line::from("  Space                Mark / unmark path (read-only)"),
-        Line::from("  e                    Exit & print marked paths list"),
-        Line::from("  ? / Esc / q          Close help / quit"),
+        Line::from(tr(
+            "  j / k / Up / Down    Move selection",
+            "  j / k / ↑ / ↓        移动选中项",
+        )),
+        Line::from(tr(
+            "  Enter / l / Right    Descend (prioritizes stale dir)",
+            "  Enter / l / →        进入目录（优先刷新过期缓存）",
+        )),
+        Line::from(tr(
+            "  Backspace / h / Left Ascend to parent directory",
+            "  Backspace / h / ←   返回父目录",
+        )),
+        Line::from(tr(
+            "  r                    Immediate priority refresh of dir",
+            "  r                    立即优先刷新此目录",
+        )),
+        Line::from(tr(
+            "  R                    Force full refresh of root",
+            "  R                    强制重扫整个根目录",
+        )),
+        Line::from(tr(
+            "  a                    Toggle apparent vs allocated bytes",
+            "  a                    切换逻辑大小和实际占用",
+        )),
+        Line::from(tr(
+            "  H                    Toggle hidden dotfiles",
+            "  H                    显示或隐藏以点开头的项目",
+        )),
+        Line::from(tr(
+            "  s                    Cycle sort (size/files/mtime/name)",
+            "  s                    按大小、文件数、修改时间或名称排序",
+        )),
+        Line::from(tr(
+            "  /                    Filter current directory",
+            "  /                    筛选当前目录",
+        )),
+        Line::from(tr(
+            "  Space                Mark / unmark path (read-only)",
+            "  Space                标记或取消标记路径（只读）",
+        )),
+        Line::from(tr(
+            "  e                    Exit & print marked paths list",
+            "  e                    退出并输出标记路径清单",
+        )),
+        Line::from(tr(
+            "  ? / Esc / q          Close help / quit",
+            "  ? / Esc / q          关闭帮助或退出",
+        )),
     ])
     .block(
         Block::default()
             .borders(Borders::ALL)
-            .title(" disktree-cli keys ")
+            .title(tr(" disktree-cli keys ", " disktree-cli 快捷键 "))
             .style(Style::default().bg(Color::Black)),
     );
     frame.render_widget(help, rect);

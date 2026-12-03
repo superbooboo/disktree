@@ -7,11 +7,12 @@ mod json_out;
 mod stdio;
 mod tui;
 
+use disktree_core::locale::tr;
+use disktree_core::tr_format;
 use std::io::{self, IsTerminal as _, Write as _};
 use std::path::PathBuf;
 
 use anyhow::Result;
-use clap::Parser as _;
 use disktree_scanner::{
     Freshness, HostKey, ScanEvent, Scanner, StorageMode, space_info,
 };
@@ -32,7 +33,7 @@ fn main() -> Result<()> {
         return stdio::serve_stdio_v1().map_err(Into::into);
     }
 
-    let args = Cli::parse();
+    let args = Cli::parse_args();
     let policy = args.cache_policy();
     let mode = args.storage_mode();
 
@@ -207,8 +208,13 @@ fn run_subcommand(
                 writeln!(stdout)?;
             } else {
                 println!(
-                    "Invalidated {} dir(s) ({} ancestor(s) marked stale).",
-                    report.invalidated_dirs, report.touched_ancestors
+                    "{}",
+                    tr_format!(
+                        "Invalidated {} dir(s) ({} ancestor(s) marked stale).",
+                        "已使 {} 个目录的缓存失效，并将 {} 个上级目录标记为过期。",
+                        report.invalidated_dirs,
+                        report.touched_ancestors
+                    )
                 );
             }
         }
@@ -220,14 +226,56 @@ fn run_subcommand(
                     serde_json::to_writer_pretty(&mut stdout, &stats)?;
                     writeln!(stdout)?;
                 } else {
-                    println!("mode:         {:?}", scanner.active_mode());
+                    println!(
+                        "{}",
+                        tr_format!(
+                            "mode:         {:?}",
+                            "存储方式：{:?}",
+                            scanner.active_mode()
+                        )
+                    );
                     if let Some(path) = &stats.db_path {
-                        println!("db_path:      {}", path.display());
+                        println!(
+                            "{}",
+                            tr_format!(
+                                "db_path:      {}",
+                                "数据库路径：{}",
+                                path.display()
+                            )
+                        );
                     }
-                    println!("db_size:      {}", human_bytes(stats.db_bytes));
-                    println!("hosts:        {}", stats.hosts);
-                    println!("indexed_dirs: {}", stats.indexed_dirs);
-                    println!("chunks:       {}", stats.chunks);
+                    println!(
+                        "{}",
+                        tr_format!(
+                            "db_size:      {}",
+                            "数据库大小：{}",
+                            human_bytes(stats.db_bytes)
+                        )
+                    );
+                    println!(
+                        "{}",
+                        tr_format!(
+                            "hosts:        {}",
+                            "主机数：{}",
+                            stats.hosts
+                        )
+                    );
+                    println!(
+                        "{}",
+                        tr_format!(
+                            "indexed_dirs: {}",
+                            "已索引目录数：{}",
+                            stats.indexed_dirs
+                        )
+                    );
+                    println!(
+                        "{}",
+                        tr_format!(
+                            "chunks:       {}",
+                            "数据块数：{}",
+                            stats.chunks
+                        )
+                    );
                 }
             }
             CacheAction::Clear { json } => {
@@ -235,7 +283,7 @@ fn run_subcommand(
                 if *json {
                     println!(r#"{{"cleared":true}}"#);
                 } else {
-                    println!("Cache cleared.");
+                    println!("{}", tr("Cache cleared.", "已清除缓存。"));
                 }
             }
             CacheAction::Prune { older_than, json } => {
@@ -243,7 +291,13 @@ fn run_subcommand(
                 if *json {
                     println!(r#"{{"pruned_chunks":{pruned}}}"#);
                 } else {
-                    println!("Pruned {pruned} expired chunk(s).");
+                    println!(
+                        "{}",
+                        tr_format!(
+                            "Pruned {pruned} expired chunk(s).",
+                            "已删除 {pruned} 个过期缓存块。"
+                        )
+                    );
                 }
             }
         },
@@ -266,24 +320,32 @@ fn print_plain_summary(
     };
     let now = disktree_scanner::unix_now();
     let freshness_label = match &snapshot.freshness {
-        Freshness::Fresh { .. } => "fresh".to_owned(),
+        Freshness::Fresh { .. } => tr("fresh", "最新").to_owned(),
         Freshness::Stale { newest_at, .. } => {
-            format!("stale {}", human_age(now.saturating_sub(*newest_at)))
+            tr_format!(
+                "stale {}",
+                "过期 {}",
+                human_age(now.saturating_sub(*newest_at))
+            )
         }
-        Freshness::Partial { .. } => "partial".to_owned(),
-        Freshness::Live { .. } => "live".to_owned(),
+        Freshness::Partial { .. } => tr("partial", "部分结果").to_owned(),
+        Freshness::Live { .. } => tr("live", "实时").to_owned(),
     };
 
     let mut stdout = io::BufWriter::new(io::stdout().lock());
     writeln!(
         stdout,
-        "{}  {}  ({} files, {} dirs, {}, {} ms)",
-        human_bytes(total),
-        arena.root_path().display(),
-        root.files,
-        root.dirs,
-        freshness_label,
-        snapshot.stats.duration_ms,
+        "{}",
+        tr_format!(
+            "{}  {}  ({} files, {} dirs, {}, {} ms)",
+            "{}  {}  （{} 个文件，{} 个目录，{}，{} 毫秒）",
+            human_bytes(total),
+            arena.root_path().display(),
+            root.files,
+            root.dirs,
+            freshness_label,
+            snapshot.stats.duration_ms,
+        ),
     )?;
 
     for id in arena

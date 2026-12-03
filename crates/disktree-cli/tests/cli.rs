@@ -10,6 +10,35 @@ fn cli_bin() -> Command {
 }
 
 #[test]
+fn help_uses_the_requested_language() {
+    for (locale, usage, help_flag, cache_status) in [
+        ("en", "Usage:", "Print help", "Print cache DB location"),
+        ("zh-CN", "用法：", "显示帮助", "显示缓存数据库的位置"),
+    ] {
+        let help = cli_bin()
+            .env("DISKTREE_LANG", locale)
+            .arg("--help")
+            .output()
+            .expect("run --help");
+        assert!(help.status.success());
+        let help = String::from_utf8(help.stdout).expect("UTF-8 help");
+        assert!(help.contains(usage), "{help}");
+        assert!(help.contains(help_flag), "{help}");
+        assert!(help.contains("--json"), "{help}");
+
+        let status_help = cli_bin()
+            .env("DISKTREE_LANG", locale)
+            .args(["cache", "status", "--help"])
+            .output()
+            .expect("run cache status --help");
+        assert!(status_help.status.success());
+        let status_help =
+            String::from_utf8(status_help.stdout).expect("UTF-8 help");
+        assert!(status_help.contains(cache_status), "{status_help}");
+    }
+}
+
+#[test]
 fn json_mode_caches_within_15m_and_invalidate_refreshes() {
     let temp = tempfile::tempdir().expect("tempdir");
     let cache_dir = temp.path().join("cache");

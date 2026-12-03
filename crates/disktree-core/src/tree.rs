@@ -10,6 +10,7 @@ use rayon::prelude::*;
 use rustc_hash::FxHashSet;
 
 use crate::classify::{Category, Reclaim};
+use crate::locale::tr;
 use crate::path_style::PathStyle;
 
 /// What a node represents on disk.
@@ -48,10 +49,10 @@ pub enum Metric {
 }
 
 impl Metric {
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Bytes => "size",
-            Self::Files => "files",
+            Self::Bytes => tr("size", "大小"),
+            Self::Files => tr("files", "文件数"),
         }
     }
 

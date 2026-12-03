@@ -51,12 +51,17 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+
 [Tasks]
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"
 
 [Files]
 Source: "target\release\disktree.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}"
+Source: "README.zh-CN.md"; DestDir: "{app}"
 Source: "LICENSE"; DestDir: "{app}"
 
 [Icons]

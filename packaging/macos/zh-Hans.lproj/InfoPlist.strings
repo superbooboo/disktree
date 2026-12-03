@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>disktree 需要读取桌面上的文件名和大小，以显示磁盘占用情况。</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>disktree 需要读取“文稿”中的文件名和大小，以显示磁盘占用情况。</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>disktree 需要读取“下载”中的文件名和大小，以显示磁盘占用情况。</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>disktree 需要读取所选可移动磁盘上的文件名和大小，以显示磁盘占用情况。</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>disktree 需要读取所选网络磁盘上的文件名和大小，以显示磁盘占用情况。</string>
+</dict>
+</plist>

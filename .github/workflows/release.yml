@@ -114,7 +114,7 @@ jobs:
           cp target/portable/disktree "dist/$name/"
           cp "$cli_bin" "dist/$name/disktree-cli"
           cp packaging/install.sh packaging/disktree.desktop.in \
-             assets/disktree.svg README.md LICENSE "dist/$name/"
+             assets/disktree.svg README.md README.zh-CN.md LICENSE "dist/$name/"
           echo "$VERSION" > "dist/$name/VERSION"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
@@ -277,7 +277,7 @@ jobs:
         run: |
           $name = "disktree-$env:VERSION-$env:ARCH-windows"
           New-Item -ItemType Directory -Force "dist/$name" | Out-Null
-          Copy-Item target/release/disktree.exe, target/release/disktree-cli.exe, README.md, LICENSE "dist/$name/"
+          Copy-Item target/release/disktree.exe, target/release/disktree-cli.exe, README.md, README.zh-CN.md, LICENSE "dist/$name/"
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           # The format `sha256sum -c` reads, with a Unix line ending.

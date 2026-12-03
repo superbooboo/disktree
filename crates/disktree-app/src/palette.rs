@@ -65,19 +65,19 @@ pub fn category_accent(theme: &Theme, category: Category) -> Hsla {
 
 /// The age ramp, newest first: this week, this month, this half-year, this
 /// year, older.
-pub const AGE_BUCKETS: [(i64, &str); 5] = [
-    (7, "This week"),
-    (30, "This month"),
-    (182, "Six months"),
-    (365, "This year"),
-    (i64::MAX, "Older"),
+pub const AGE_BUCKETS: [(i64, &str, &str); 5] = [
+    (7, "This week", "7 天内"),
+    (30, "This month", "30 天内"),
+    (182, "Six months", "半年内"),
+    (365, "This year", "一年内"),
+    (i64::MAX, "Older", "超过一年"),
 ];
 
 /// Which [`AGE_BUCKETS`] entry an age in days falls in.
 pub fn age_bucket(days: i64) -> usize {
     AGE_BUCKETS
         .iter()
-        .position(|(limit, _)| days <= *limit)
+        .position(|(limit, _, _)| days <= *limit)
         .unwrap_or(AGE_BUCKETS.len() - 1)
 }
 

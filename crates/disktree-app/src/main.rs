@@ -33,7 +33,9 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
+use disktree_core::locale::tr;
 use disktree_core::scan::ScanOptions;
+use disktree_core::tr_format;
 use gpui_kit::{AppContext as _, WindowOptions, px, size};
 use state::Disktree;
 
@@ -86,6 +88,42 @@ options:
   -h, --help            show this help
 ";
 
+const USAGE_ZH: &str = "\
+disktree — 用矩形树图查看磁盘占用
+
+用法：disktree [OPTIONS] [PATH]
+      disktree ssh HOST [OPTIONS] [PATH]
+      disktree extract-scanner ARCH OUTPUT
+
+Linux 打包版本可按需通过 SSH 部署内置的静态 disktree-cli。
+如使用未打包的开发版本，请将 disktree-cli 放到远程主机的 PATH 中
+或 ~/.local/bin 下。提取扫描器时，ARCH 为 x86_64 或 aarch64。
+SSH 使用你的配置、密钥和代理。密码在终端中输入。
+远程会话为只读，可标记项目并导出清单、提示词或删除脚本。
+与 ssh 一起使用 --check 可部署并扫描，无需打开窗口。
+
+参数
+  PATH                  要扫描的目录（默认为主目录）
+
+不指定 PATH 时，直接扫描主目录，按占用从大到小显示。
+按 v 或点击来源按钮可切换文件夹、磁盘或 SSH 主机。
+disktree ssh HOST 未指定 PATH 时，将打开该主机的位置选择器。
+按空格标记方块，按 Enter 打开，按 c 复核标记清单，按 ? 查看快捷键。
+
+选项
+  -a, --apparent-size   统计逻辑大小（文件长度）
+  -l, --follow-links    跟随符号链接（仅本地扫描）
+  -H, --no-hidden       跳过以点开头的文件和目录
+  -D, --disk            扫描主目录所在的整个磁盘
+  -X, --cross-filesystems
+                        一并扫描 PATH 下挂载的磁盘、网络共享和伪文件系统
+                        （仅本地扫描，默认关闭）
+  -d, --depth N         同时显示的目录层数（1–6，默认 4）
+      --scan-threads N  指定扫描线程数（默认自动决定）
+      --metric files    按文件数排序
+  -h, --help            显示帮助
+";
+
 fn main() -> Result<()> {
     #[cfg(windows)]
     console::attach();
@@ -102,10 +140,10 @@ fn run() -> Result<()> {
     let args = parse_args(std::env::args_os().skip(1))?;
 
     if args.check {
-        let host = args
-            .remote
-            .as_deref()
-            .context("--check requires disktree ssh HOST")?;
+        let host = args.remote.as_deref().context(tr(
+            "--check requires disktree ssh HOST",
+            "--check 需要与 disktree ssh HOST 一起使用",
+        ))?;
         let scan = disktree_core::remote::RemoteScan::spawn(
             host,
             &disktree_core::remote::Request {
@@ -119,12 +157,16 @@ fn run() -> Result<()> {
             if let Some(result) = scan.poll() {
                 let snapshot = result?;
                 println!(
-                    "{}:{} — {} bytes, {} files, {} directories",
-                    host,
-                    snapshot.header.root.display(),
-                    snapshot.tree.bytes,
-                    snapshot.tree.files,
-                    snapshot.tree.dirs
+                    "{}",
+                    tr_format!(
+                        "{}:{} — {} bytes, {} files, {} directories",
+                        "{}:{} · {} 字节 · {} 个文件 · {} 个目录",
+                        host,
+                        snapshot.header.root.display(),
+                        snapshot.tree.bytes,
+                        snapshot.tree.files,
+                        snapshot.tree.dirs
+                    )
                 );
                 return Ok(());
             }
@@ -254,11 +296,19 @@ fn extract_scanner() -> Result<bool> {
     }
     anyhow::ensure!(
         args.len() == 3,
-        "usage: disktree extract-scanner ARCH OUTPUT"
+        tr(
+            "usage: disktree extract-scanner ARCH OUTPUT",
+            "用法：disktree extract-scanner ARCH OUTPUT",
+        )
     );
-    let archive = disktree_core::payload::Archive::current()?
-        .context("no embedded scanners; build with cargo xtask portable")?;
-    let arch = args[1].to_str().context("ARCH must be x86_64 or aarch64")?;
+    let archive = disktree_core::payload::Archive::current()?.context(tr(
+        "no embedded scanners; build with cargo xtask portable",
+        "没有内置扫描器，请运行 cargo xtask portable 构建",
+    ))?;
+    let arch = args[1].to_str().context(tr(
+        "ARCH must be x86_64 or aarch64",
+        "ARCH 必须为 x86_64 或 aarch64",
+    ))?;
     let (_, bytes) = archive.load(arch)?;
     let mut output = std::fs::OpenOptions::new()
         .write(true)
@@ -271,8 +321,12 @@ fn extract_scanner() -> Result<bool> {
         output.set_permissions(std::fs::Permissions::from_mode(0o700))?;
     }
     println!(
-        "Extracted Linux {arch} scanner to {}",
-        PathBuf::from(&args[2]).display()
+        "{}",
+        tr_format!(
+            "Extracted Linux {arch} scanner to {}",
+            "已将 Linux {arch} 扫描器提取到 {}",
+            PathBuf::from(&args[2]).display()
+        )
     );
     Ok(true)
 }
@@ -295,8 +349,13 @@ fn parse_args(args: impl Iterator<Item = std::ffi::OsString>) -> Result<Args> {
     let mut args = args.peekable();
     let remote = if args.peek().is_some_and(|arg| arg == "ssh") {
         args.next();
-        let host =
-            text(args.next(), "ssh needs a host, e.g. disktree ssh dev")?;
+        let host = text(
+            args.next(),
+            tr(
+                "ssh needs a host, e.g. disktree ssh dev",
+                "请指定 SSH 主机，例如 disktree ssh dev",
+            ),
+        )?;
         disktree_core::remote::validate_host(&host)?;
         Some(host)
     } else {
@@ -306,7 +365,7 @@ fn parse_args(args: impl Iterator<Item = std::ffi::OsString>) -> Result<Args> {
     while let Some(arg) = args.next() {
         match arg.to_str().unwrap_or_default() {
             "-h" | "--help" => {
-                println!("{USAGE}");
+                println!("{}", tr(USAGE, USAGE_ZH));
                 std::process::exit(0);
             }
             "-a" | "--apparent-size" => options.apparent_size = true,
@@ -319,39 +378,59 @@ fn parse_args(args: impl Iterator<Item = std::ffi::OsString>) -> Result<Args> {
             "-D" | "--disk" => disk = true,
             "--check" => check = true,
             "-d" | "--depth" => {
-                let value = text(args.next(), "--depth needs a number")?;
-                depth = value.parse().context("--depth needs a number")?;
+                let need = tr("--depth needs a number", "--depth 需要数字参数");
+                let value = text(args.next(), need)?;
+                depth = value.parse().context(need)?;
                 anyhow::ensure!(
                     (1..=6).contains(&depth),
-                    "--depth must be 1 to 6"
+                    tr("--depth must be 1 to 6", "--depth 必须在 1 到 6 之间")
                 );
             }
             "--scan-threads" => {
-                let value = text(args.next(), "--scan-threads needs a number")?;
-                let threads: usize = value
-                    .parse()
-                    .context("--scan-threads needs a positive integer")?;
-                anyhow::ensure!(threads > 0, "--scan-threads must be positive");
+                let need = tr(
+                    "--scan-threads needs a positive integer",
+                    "--scan-threads 需要正整数",
+                );
+                let value = text(args.next(), need)?;
+                let threads: usize = value.parse().context(need)?;
+                anyhow::ensure!(
+                    threads > 0,
+                    tr(
+                        "--scan-threads must be positive",
+                        "--scan-threads 必须大于 0"
+                    )
+                );
                 options.threads = Some(threads);
             }
             "--metric" => {
-                let value = text(args.next(), "--metric needs a value")?;
+                let value = text(
+                    args.next(),
+                    tr("--metric needs a value", "--metric 需要参数值"),
+                )?;
                 options.metric = match value.as_str() {
                     "files" => disktree_core::tree::Metric::Files,
                     "bytes" | "size" => disktree_core::tree::Metric::Bytes,
-                    other => anyhow::bail!(
-                        "unknown metric {other}; try bytes or files"
-                    ),
+                    other => anyhow::bail!(tr_format!(
+                        "unknown metric {other}; try bytes or files",
+                        "未知的统计指标 {other}，可用值为 bytes 或 files"
+                    )),
                 };
             }
             // Launch Services added a process serial number when opening an
             // app from Finder until OS X 10.9, and some launchers still do.
             other if other.starts_with("-psn_") => {}
             other if other.starts_with('-') => {
-                anyhow::bail!("unknown option {other}\n\n{USAGE}");
+                let usage = tr(USAGE, USAGE_ZH);
+                anyhow::bail!(tr_format!(
+                    "unknown option {other}\n\n{usage}",
+                    "未知选项 {other}\n\n{usage}"
+                ));
             }
             _ => {
-                anyhow::ensure!(root.is_none(), "only one path can be scanned");
+                anyhow::ensure!(
+                    root.is_none(),
+                    tr("only one path can be scanned", "每次只能扫描一个路径")
+                );
                 root = Some(PathBuf::from(arg));
             }
         }
@@ -359,7 +438,10 @@ fn parse_args(args: impl Iterator<Item = std::ffi::OsString>) -> Result<Args> {
 
     anyhow::ensure!(
         !(disk && root.is_some()),
-        "--disk and a PATH cannot be combined"
+        tr(
+            "--disk and a PATH cannot be combined",
+            "--disk 与 PATH 不能同时指定"
+        )
     );
     let choose_root = remote.is_some() && root.is_none() && !disk && !check;
     if remote.is_some() {
@@ -368,7 +450,10 @@ fn parse_args(args: impl Iterator<Item = std::ffi::OsString>) -> Result<Args> {
         if let Some(root) = &root {
             anyhow::ensure!(
                 disktree_core::remote::is_remote_absolute(root),
-                "an SSH path must start with /, as on the Unix host"
+                tr(
+                    "an SSH path must start with /, as on the Unix host",
+                    "SSH 路径须使用远程 Unix 主机上的绝对路径，以 / 开头",
+                )
             );
         }
         return Ok(Args {
@@ -399,12 +484,12 @@ fn parse_args(args: impl Iterator<Item = std::ffi::OsString>) -> Result<Args> {
         root
     } else {
         let root = dunce::canonicalize(&root).unwrap_or(root);
-        let metadata = std::fs::metadata(&root)
-            .with_context(|| format!("cannot read {}", root.display()))?;
+        let metadata = std::fs::metadata(&root).with_context(|| {
+            tr_format!("cannot read {}", "无法读取 {}", root.display())
+        })?;
         anyhow::ensure!(
             metadata.is_dir(),
-            "{} is not a directory",
-            root.display()
+            tr_format!("{} is not a directory", "{} 不是目录", root.display())
         );
         root
     };

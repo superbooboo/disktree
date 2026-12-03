@@ -8,6 +8,9 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use disktree_core::locale::tr;
+use disktree_core::tr_format;
+
 /// A checkout's state, as far as losing work is concerned.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GitState {
@@ -32,21 +35,22 @@ impl GitState {
     pub fn summary(&self) -> String {
         let mut parts = Vec::new();
         parts.push(match self.changed {
-            Some(0) => "clean".to_string(),
-            Some(count) => format!("{count} changed"),
-            None => "changes unknown".to_string(),
+            Some(0) => tr("clean", "无改动").to_string(),
+            Some(count) => tr_format!("{count} changed", "{count} 项改动"),
+            None => tr("changes unknown", "改动状态未知").to_string(),
         });
         parts.push(match self.stashes {
-            0 => "no stash".to_string(),
-            1 => "1 stash".to_string(),
-            count => format!("{count} stashes"),
+            0 => tr("no stash", "无储藏记录").to_string(),
+            1 => tr("1 stash", "1 条储藏记录").to_string(),
+            count => tr_format!("{count} stashes", "{count} 条储藏记录"),
         });
         match self.unpushed {
             Some(0) => {}
-            Some(count) => parts.push(format!("{count} unpushed")),
-            None => parts.push("no upstream".to_string()),
+            Some(count) => parts
+                .push(tr_format!("{count} unpushed", "{count} 个提交未推送")),
+            None => parts.push(tr("no upstream", "未设置上游分支").to_string()),
         }
-        parts.join(", ")
+        parts.join(tr(", ", "、"))
     }
 }
 
@@ -375,25 +379,43 @@ mod tests {
             ..GitState::default()
         };
         assert!(clean.is_clean());
-        assert_eq!(clean.summary(), "clean, no stash");
+        assert_eq!(
+            clean.summary(),
+            tr("clean, no stash", "无改动、无储藏记录")
+        );
         let busy = GitState {
             changed: Some(3),
             stashes: 1,
             unpushed: Some(2),
         };
         assert!(!busy.is_clean());
-        assert_eq!(busy.summary(), "3 changed, 1 stash, 2 unpushed");
+        assert_eq!(
+            busy.summary(),
+            tr(
+                "3 changed, 1 stash, 2 unpushed",
+                "3 项改动、1 条储藏记录、2 个提交未推送"
+            )
+        );
         let local = GitState {
             changed: Some(0),
             ..GitState::default()
         };
-        assert_eq!(local.summary(), "clean, no stash, no upstream");
+        assert_eq!(
+            local.summary(),
+            tr(
+                "clean, no stash, no upstream",
+                "无改动、无储藏记录、未设置上游分支"
+            )
+        );
         assert!(!local.is_clean(), "unpushed history could be lost");
         let guarded = GitState {
             unpushed: Some(0),
             ..GitState::default()
         };
-        assert_eq!(guarded.summary(), "changes unknown, no stash");
+        assert_eq!(
+            guarded.summary(),
+            tr("changes unknown, no stash", "改动状态未知、无储藏记录")
+        );
         assert!(!guarded.is_clean(), "unknown is not clean");
     }
 

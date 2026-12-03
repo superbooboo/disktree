@@ -1,7 +1,10 @@
 //! One replaceable progress snapshot, never a queue of filesystem events.
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+use crate::locale::tr;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Stage {
@@ -16,15 +19,24 @@ pub enum Stage {
 }
 
 impl Stage {
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Connecting => "Connecting over SSH",
-            Self::Authenticating => "Waiting for Tailscale SSH approval",
-            Self::CheckingHelper => "Checking remote scanner",
-            Self::UploadingHelper => "Uploading remote scanner",
-            Self::Starting => "Starting remote scanner",
-            Self::Indexing => "Indexing remotely",
-            Self::Finalizing => "Building the treemap",
+            Self::Connecting => tr("Connecting over SSH", "正在建立 SSH 连接"),
+            Self::Authenticating => tr(
+                "Waiting for Tailscale SSH approval",
+                "正在等待批准 Tailscale SSH 连接",
+            ),
+            Self::CheckingHelper => {
+                tr("Checking remote scanner", "正在检查远程扫描器")
+            }
+            Self::UploadingHelper => {
+                tr("Uploading remote scanner", "正在上传远程扫描器")
+            }
+            Self::Starting => {
+                tr("Starting remote scanner", "正在启动远程扫描器")
+            }
+            Self::Indexing => tr("Indexing remotely", "正在远程建立索引"),
+            Self::Finalizing => tr("Building the treemap", "正在绘制矩形树图"),
         }
     }
 }
