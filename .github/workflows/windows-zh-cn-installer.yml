@@ -1,0 +1,68 @@
+name: Build Simplified Chinese Windows installer
+
+on:
+  push:
+    branches:
+      - build/zh-cn-windows-x64
+    paths:
+      - .github/workflows/windows-zh-cn-installer.yml
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: Build and verify Windows x64 setup
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+      DISKTREE_VERSION: '1.5.0'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 90ff3681c0968d42aab1fcee0d8f1ccb68843f86
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: '1.97'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: packaging/windows/install-inno.ps1 -Dir "$env:RUNNER_TEMP\inno"
+
+      - name: Build localized desktop app
+        run: cargo build --release --locked -p disktree-app
+
+      - name: Verify Simplified Chinese startup
+        shell: pwsh
+        run: |
+          $env:DISKTREE_LANG = 'zh-CN'
+          $helpFile = Join-Path $env:RUNNER_TEMP 'disktree-help.txt'
+          $app = Resolve-Path 'target/release/disktree.exe'
+          $process = Start-Process -FilePath $app.Path -ArgumentList '--help' -NoNewWindow -RedirectStandardOutput $helpFile -PassThru -Wait
+          $helpText = Get-Content -LiteralPath $helpFile -Raw -Encoding utf8
+          if ($process.ExitCode -ne 0 -or $helpText -notmatch '用法：disktree') {
+            throw "The localized Windows binary failed its startup check. Exit code $($process.ExitCode)."
+          }
+
+      - name: Package and verify setup
+        shell: pwsh
+        run: |
+          & "$env:RUNNER_TEMP\inno\ISCC.exe" /Q "/DAppVersion=$env:DISKTREE_VERSION" /DArch=x86_64 packaging/windows/disktree.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = "target/bundle/disktree-$env:DISKTREE_VERSION-x86_64-windows-setup.exe"
+          packaging/windows/check-setup.ps1 -Setup $setup
+          $file = "disktree-$env:DISKTREE_VERSION-zh-CN-x86_64-windows-setup.exe"
+          Rename-Item -LiteralPath $setup -NewName $file
+          $hash = (Get-FileHash "target/bundle/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Output "Windows setup SHA256: $hash"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: disktree-windows-x64-zh-CN
+          path: target/bundle/disktree-1.5.0-zh-CN-x86_64-windows-setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
