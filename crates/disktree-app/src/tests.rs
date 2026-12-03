@@ -313,13 +313,25 @@ fn entering_a_directory_scans_only_that_explicit_root(cx: &mut TestAppContext) {
             .to_string()),
         selected.path().to_str().unwrap()
     );
+    let previous_epoch = read(&view, cx, |app| app.scan_epoch);
     press(cx, "enter");
-    assert_eq!(
-        read(&view, cx, |app| app.root_path.clone()),
-        dunce::canonicalize(selected.path()).unwrap()
-    );
-    assert!(!read(&view, cx, |app| app.awaiting_root || app.volumes_open));
-    finish_scan(&view, cx);
+    let scanning = read(&view, cx, |app| {
+        assert_eq!(
+            app.root_path,
+            dunce::canonicalize(selected.path()).unwrap()
+        );
+        assert!(!app.awaiting_root && !app.volumes_open);
+        assert_eq!(app.scan_epoch, previous_epoch + 1);
+        app.is_indexing()
+    });
+    // A small scan can already have landed by the time the frame is drawn.
+    if scanning {
+        finish_scan(&view, cx);
+    }
+    read(&view, cx, |app| {
+        assert_eq!(app.scan_error, None);
+        assert!(app.tree().is_some());
+    });
 }
 
 #[gpui_kit::test]
